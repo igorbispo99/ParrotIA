@@ -90,9 +90,13 @@ class TestAppWidgets:
     def test_installed_package_appearance_check(self, app):
         from parrotia._ui_check import check_control_appearance
 
+        app.geometry("860x820")
+        app.update_idletasks()
+        before = app.geometry().split("+", 1)[0]
         report = check_control_appearance(app)
         assert len(report["checks"]) == 6
         assert report["platform"] == sys.platform
+        assert app.geometry().split("+", 1)[0] == before
 
     def test_package_check_rejects_unstyled_controls(self, app):
         from tkinter import ttk

@@ -31,6 +31,14 @@ def check_control_appearance(app) -> dict:
         raise RuntimeError("ParrotIA controls fell back to an unstyled native theme")
     appearance = ctk.get_appearance_mode()
     scaling = ctk.ScalingTracker.widget_scaling
+    # Before a withdrawn window has mapped, Tk can report a placeholder size.
+    # Preserve CTk's requested logical dimensions instead. Its DPI callback
+    # temporarily locks min/max to the current size on Windows and macOS.
+    geometry = (
+        app.geometry()
+        if app.winfo_ismapped()
+        else f"{app._current_width}x{app._current_height}"
+    )
     theme = app._control_theme
     checks = []
     try:
@@ -104,6 +112,9 @@ def check_control_appearance(app) -> dict:
     finally:
         ctk.set_widget_scaling(scaling)
         ctk.set_appearance_mode(appearance)
+        app._set_scaled_min_max()
+        app.geometry(geometry)
+        app.update_idletasks()
 
 
 def main() -> None:
