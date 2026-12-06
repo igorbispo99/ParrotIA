@@ -1,7 +1,7 @@
 %global app_id io.github.igorbispo99.ParrotIA
 
 Name:           parrotia
-Version:        1.6.0
+Version:        1.6.1
 Release:        %autorelease
 Summary:        Private, local audio and video transcription with Whisper
 

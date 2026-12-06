@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-06
+
 ### Fixed
 - Restore ParrotIA's rounded, consistently colored controls, dropdown arrows,
   checkboxes and transcript in light and dark mode across desktop builds,
@@ -219,6 +221,7 @@ First packaged release.
   package-relative.
 - Launchers (`run.bat`, `run.sh`) updated to run the package from source.
 
+[1.6.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.1
 [1.6.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.0
 [1.4.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.4.1
 [1.4.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.4.0
