@@ -333,3 +333,24 @@ def test_native_library_failure_keeps_browse_available(selection, monkeypatch):
     finally:
         app._dnd_available = True
         app._drop_error = ""
+
+
+def test_native_library_failure_reports_underlying_loader_error(selection, monkeypatch):
+    from tkinter import TclError
+
+    def missing_library(_root):
+        try:
+            raise TclError("libXcursor.so.1: cannot open shared object file")
+        except TclError as exc:
+            raise RuntimeError("Unable to load tkdnd library.") from exc
+
+    app = selection
+    app._dnd_available = False
+    monkeypatch.setattr("parrotia.app.TkinterDnD.require", missing_library)
+    try:
+        app._setup_drop_target()
+        assert "libXcursor.so.1" in app._drop_error
+        assert not app._dnd_available
+    finally:
+        app._dnd_available = True
+        app._drop_error = ""

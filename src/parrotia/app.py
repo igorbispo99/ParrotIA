@@ -431,7 +431,8 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         except (RuntimeError, TclError) as exc:
             # A missing native extension must not make the whole GUI unusable.
             # Package smoke tests require this feature, so broken bundles fail QA.
-            self._drop_error = str(exc)
+            cause = exc.__cause__ or exc.__context__
+            self._drop_error = f"{exc}: {cause}" if cause is not None else str(exc)
         self._reset_drop_feedback()
 
     def _reset_drop_feedback(self) -> None:
