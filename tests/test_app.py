@@ -219,10 +219,28 @@ class TestAppWidgets:
         app.geometry("860x820")
         app.deiconify()
         app.update()
+        print(
+            "before scaling",
+            scale,
+            app.geometry(),
+            app._current_height,
+            app.tk.call("wm", "minsize", app._w),
+            app.tk.call("wm", "maxsize", app._w),
+        )
         try:
             ctk.set_widget_scaling(scale)
+            print("after widget scaling", scale, app.geometry(), app._current_height)
             ctk.set_window_scaling(scale)
+            print("after window scaling", scale, app.geometry(), app._current_height)
             app.update()
+            print(
+                "after native update",
+                scale,
+                app.geometry(),
+                app._current_height,
+                app.tk.call("wm", "minsize", app._w),
+                app.tk.call("wm", "maxsize", app._w),
+            )
             assert app.preview.winfo_height() >= 48
 
             def controls(parent):
