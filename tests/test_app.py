@@ -95,7 +95,12 @@ class TestAppWidgets:
         app.deiconify()
         try:
             app.update()
-            app.preview.focus_force()
+            # Let the native window manager activate the top-level before
+            # focusing a child. Activating and focusing a child in one call
+            # leaves focus on the root with some Tk/OS combinations.
+            app.focus_force()
+            app.update()
+            app.preview.focus_set()
             app.update()
             assert app.focus_get() == app.preview
             next_widget = app.preview.tk_focusNext()
