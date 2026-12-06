@@ -147,7 +147,7 @@ def exercise_gui(audio: Path) -> dict:
         while time.monotonic() < deadline:
             app.update()
             if (
-                app.transcribe_btn.cget("state") == "normal"
+                app.transcribe_btn.instate(("!disabled",))
                 and not app._worker.is_alive()
             ):
                 return
@@ -169,7 +169,7 @@ def exercise_gui(audio: Path) -> dict:
             app.update()
             app.transcribe_btn.invoke()
             wait()
-            assert "Done." in app.status.cget("text"), app.status.cget("text")
+            assert "Done." in app.status.get(), app.status.get()
             transcript = app.preview.get("1.0", "end").strip()
             assert transcript and "test" in transcript.lower(), transcript
             for suffix in ["txt", "md", "srt", "vtt", "json"]:
@@ -191,13 +191,13 @@ def exercise_gui(audio: Path) -> dict:
             app.file_entry.insert(0, str(batch))
             app.transcribe_btn.invoke()
             wait()
-            assert "1 failed" in app.status.cget("text"), app.status.cget("text")
+            assert "1 failed" in app.status.get(), app.status.get()
             assert (output / "01-valid.txt").stat().st_size > 0
             # Cancel an actual queued job through the same button users press.
             app.transcribe_btn.invoke()
             app.after(20, app.cancel_btn.invoke)
             wait()
-            assert "cancel" in app.status.cget("text").lower(), app.status.cget("text")
+            assert "cancel" in app.status.get().lower(), app.status.get()
             return {
                 "fonts": fonts,
                 "desktop": identity,
