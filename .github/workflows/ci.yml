@@ -66,10 +66,14 @@ jobs:
 
       - name: Run tests (Linux — with Xvfb)
         if: runner.os == 'Linux'
+        env:
+          PARROTIA_REQUIRE_GUI_TESTS: '1'
         run: xvfb-run -a python -m pytest --cov=parrotia --cov-report=xml -v
 
       - name: Run tests (non-Linux)
         if: runner.os != 'Linux'
+        env:
+          PARROTIA_REQUIRE_GUI_TESTS: ${{ runner.os == 'Windows' && '1' || '0' }}
         run: python -m pytest --cov=parrotia --cov-report=xml -v
 
       - name: Upload coverage

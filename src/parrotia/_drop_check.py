@@ -22,7 +22,7 @@ def check_drop_support(app) -> dict:
 
     call = app.tk.call
     native_types = call("tkdnd::platform_specific_types", DND_FILES)
-    target = app.file_entry._entry._w
+    target = getattr(app.file_entry, "_entry", app.file_entry)._w
     source = "parrotia-drop-check"
     try:
         with tempfile.TemporaryDirectory(prefix="parrotia-drop-") as directory:

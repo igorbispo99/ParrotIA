@@ -10,7 +10,7 @@ from parrotia import _inference_process as ipc
 from parrotia.transcriber import TranscriptionCancelled, TranscriptionResult
 
 
-def fake_worker(connection, cancelled, backend):
+def fake_worker(connection, cancelled, backend, measure_memory):
     while True:
         request = connection.recv()
         if request is None:
@@ -30,7 +30,11 @@ def fake_worker(connection, cancelled, backend):
             connection.send(("cancelled",))
         else:
             connection.send(
-                ("result", TranscriptionResult(Path(path).name, "tiny", "en", 1))
+                (
+                    "result",
+                    TranscriptionResult(Path(path).name, "tiny", "en", 1),
+                    1024 if measure_memory else None,
+                )
             )
 
 
