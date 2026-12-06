@@ -212,9 +212,13 @@ class TestAppWidgets:
 
         old_widget_scale = ctk.ScalingTracker.widget_scaling
         old_window_scale = ctk.ScalingTracker.window_scaling
+        decorated = app.overrideredirect()
         # Exercise DPI changes after the native window manager has applied the
         # initial geometry. Scaling an unmapped, previously withdrawn test
         # window can otherwise use Tk's temporary minimum-size geometry.
+        # A 200% test viewport also exceeds some hosted desktops. Bypass their
+        # window-manager size limits while testing Tk's native control layout.
+        app.overrideredirect(True)
         app._set_scaled_min_max()
         app.geometry("860x820")
         app.deiconify()
@@ -275,6 +279,7 @@ class TestAppWidgets:
             app.geometry("860x820")
             app.update_idletasks()
             app.withdraw()
+            app.overrideredirect(decorated)
 
     def test_styled_scrollbar_can_drag_transcript(self, app):
         from tkinter import ttk
