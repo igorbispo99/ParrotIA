@@ -11,8 +11,13 @@ are skipped automatically.
 from __future__ import annotations
 
 import threading
+import os
 import subprocess
 import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -27,6 +32,9 @@ try:
     _HAS_DISPLAY = probe.returncode == 0
 except (OSError, subprocess.TimeoutExpired):
     _HAS_DISPLAY = False
+
+if os.environ.get("PARROTIA_REQUIRE_DISPLAY") == "1" and not _HAS_DISPLAY:
+    raise RuntimeError("GUI tests require a working display in this CI job")
 
 pytestmark = pytest.mark.skipif(
     not _HAS_DISPLAY,
@@ -70,9 +78,12 @@ class TestAppInit:
         assert "ParrotIA" in app.title()
 
     def test_transcriber_exists(self, app):
-        from parrotia.transcriber import Transcriber
+        if sys.platform == "darwin":
+            from parrotia._inference_process import ProcessTranscriber as Engine
+        else:
+            from parrotia.transcriber import Transcriber as Engine
 
-        assert isinstance(app._transcriber, Transcriber)
+        assert isinstance(app._transcriber, Engine)
 
     def test_cancel_event_created(self, app):
         assert isinstance(app._cancel_event, threading.Event)
@@ -96,3 +107,229 @@ class TestAppWidgets:
     def test_format_vars_exist(self, app):
         assert hasattr(app, "format_vars")
         assert len(app.format_vars) > 0
+
+
+@pytest.fixture()
+def selection(app):
+    app.input_var.set("")
+    yield app
+    if app._worker is not None:
+        app._worker.join(timeout=5)
+        assert not app._worker.is_alive()
+    app._worker = None
+    app._cancel_event.clear()
+    app._set_running(False)
+    app.input_var.set("")
+
+
+def drop(app, *paths):
+    # Tcl, rather than Python, must quote native path lists.
+    data = app.tk.call("format", "%s", tuple(str(p) for p in paths))
+    return app._drop_files(SimpleNamespace(data=data))
+
+
+def test_native_library_and_real_tcl_event_dispatch(selection):
+    from parrotia._drop_check import check_drop_support
+
+    result = check_drop_support(selection)
+    assert result["files_selected"] == 2
+    assert result["tcl_dispatch"] == "ok"
+
+
+def test_drag_feedback_and_leave(selection):
+    from parrotia.app import BLUE, CARD_BG, CARD_SOFT, GREEN
+
+    app = selection
+    assert "Drag and drop" in app.drop_hint.cget("text")
+    assert app._drag_over(None) == "copy"
+    assert app.input_card.cget("border_color") == GREEN
+    assert app.input_card.cget("fg_color") == CARD_SOFT
+    assert "Release" in app.drop_hint.cget("text")
+    app._drag_leave(None)
+    assert app.input_card.cget("border_color") == BLUE
+    assert app.input_card.cget("fg_color") == CARD_BG
+
+
+def test_drop_preserves_paths_and_replaces_selection(selection, tmp_path):
+    app = selection
+    files = [tmp_path / name for name in ("áudio {one}.wav", "视频 & two.MP4")]
+    for path in files:
+        path.touch()
+    assert drop(app, *files, files[0]) == "copy"
+    assert app._input_files == tuple(files)
+    assert "2 files ready" in app.drop_hint.cget("text")
+    assert drop(app, files[1]) == "copy"
+    assert app._input_files == (files[1],)
+    assert app.file_entry.get() == str(files[1])
+
+
+def test_invalid_drop_preserves_selection_and_reports_error(selection, tmp_path):
+    from parrotia.app import CORAL
+
+    app = selection
+    valid = tmp_path / "valid.wav"
+    invalid = tmp_path / "notes.txt"
+    valid.touch()
+    invalid.touch()
+    drop(app, valid)
+    for paths in ((valid, invalid), (tmp_path / "missing.wav",), ()):
+        assert drop(app, *paths) == "refuse_drop"
+        assert app._input_files == (valid,)
+        assert app.input_card.cget("border_color") == CORAL
+        app._drag_leave(None)  # TkDnD sends leave after a refused drop, too.
+        assert app.input_card.cget("border_color") == CORAL
+    assert app._drop_files(SimpleNamespace(data="{broken")) == "refuse_drop"
+    assert "Could not read" in app.drop_hint.cget("text")
+
+
+def test_drop_folder_and_explicit_file_do_not_duplicate_jobs(selection, tmp_path):
+    valid = tmp_path / "clip.wav"
+    valid.touch()
+    assert drop(selection, tmp_path, valid) == "copy"
+    assert selection._input_files == (valid,)
+
+
+def test_manual_entry_and_browse_replace_dropped_batch(
+    selection, tmp_path, monkeypatch
+):
+    app = selection
+    files = [tmp_path / name for name in ("one.wav", "two.mp4")]
+    for path in files:
+        path.touch()
+    drop(app, *files)
+    app.input_var.set(str(files[0]))
+    assert app._input_files == ()
+    monkeypatch.setattr("parrotia.app.filedialog.askopenfilenames", lambda **kw: ())
+    app._browse_input()
+    assert app.file_entry.get() == str(files[0])  # Cancel preserves selection.
+    monkeypatch.setattr(
+        "parrotia.app.filedialog.askopenfilenames", lambda **kw: tuple(map(str, files))
+    )
+    app._browse_input()
+    assert app._input_files == tuple(files)
+    monkeypatch.setattr(
+        "parrotia.app.filedialog.askdirectory", lambda **kw: str(tmp_path)
+    )
+    app._browse_folder()
+    assert app._input_files == ()
+    assert app.file_entry.get() == str(tmp_path)
+
+
+def test_drops_are_refused_while_busy_or_closing(selection, tmp_path):
+    app = selection
+    path = tmp_path / "clip.wav"
+    path.touch()
+    app._set_running(True)
+    assert app.file_entry.cget("state") == "disabled"
+    assert "Transcribing" in app.drop_hint.cget("text")
+    assert app._drag_over(None) == "refuse_drop"
+    assert drop(app, path) == "refuse_drop"
+    assert app._input_files == ()
+    app._set_running(False)
+    assert app.files_btn.cget("state") == "normal"
+    app._closing = True
+    try:
+        assert app._drag_over(None) == "refuse_drop"
+        assert drop(app, path) == "refuse_drop"
+    finally:
+        app._closing = False
+
+
+def test_cancellation_restores_drop_target(selection, tmp_path):
+    path = tmp_path / "next.wav"
+    path.touch()
+    selection._set_running(True)
+    selection._handle_event(("cancelled",))
+    assert not selection._running
+    assert selection.file_entry.cget("state") == "normal"
+    assert drop(selection, path) == "copy"
+
+
+def test_text_drag_is_not_accepted_by_native_dispatcher(selection):
+    app = selection
+    call = app.tk.call
+    target = app.preview._textbox._w
+    source = "parrotia-text-test"
+    native_types = call("tkdnd::platform_specific_types", "DND_Text")
+    try:
+        call("tkdnd::generic::SetDroppedData", "some text")
+        call(
+            "tkdnd::generic::HandleEnter",
+            target,
+            source,
+            native_types,
+            (),
+            ("copy",),
+            (),
+        )
+        assert (
+            call("tkdnd::generic::HandlePosition", target, source, (), 0, 0)
+            == "refuse_drop"
+        )
+        assert "Release" not in app.drop_hint.cget("text")
+        assert app._input_files == ()
+    finally:
+        call("tkdnd::generic::HandleLeave")
+
+
+def test_dropped_batch_transcribes_every_file_and_writes_outputs(
+    selection, tmp_path, sample_result, monkeypatch
+):
+    app = selection
+    files = [tmp_path / name for name in ("one.wav", "áudio two.mp4")]
+    for path in files:
+        path.touch()
+    engine = Mock(backend="faster-whisper")
+    engine.transcribe.return_value = sample_result
+    monkeypatch.setattr(app, "_transcriber", engine)
+    monkeypatch.setattr("parrotia.app.Transcriber.is_model_cached", lambda *a: True)
+    info = Mock()
+    monkeypatch.setattr("parrotia.app.messagebox.showinfo", info)
+    assert drop(app, *files) == "copy"
+    app._start_transcription()
+    app._worker.join(timeout=5)
+    assert not app._worker.is_alive()
+    # Process the worker events through the real UI completion path.
+    deadline = time.monotonic() + 3
+    while app._running and time.monotonic() < deadline:
+        app.update()
+        time.sleep(0.01)
+    assert not app._running
+    assert [Path(c.args[0]) for c in engine.transcribe.call_args_list] == files
+    assert app._total_jobs == 2
+    assert "2/2 files transcribed" in app.status.cget("text")
+    for path in files:
+        assert path.with_suffix(".txt").read_text(encoding="utf-8").strip()
+    info.assert_called_once()
+
+
+def test_deleted_selected_file_is_revalidated_at_start(
+    selection, tmp_path, monkeypatch
+):
+    path = tmp_path / "removed.wav"
+    path.touch()
+    drop(selection, path)
+    path.unlink()
+    warning = Mock()
+    monkeypatch.setattr("parrotia.app.messagebox.showwarning", warning)
+    selection._start_transcription()
+    warning.assert_called_once()
+    assert selection._worker is None
+
+
+def test_native_library_failure_keeps_browse_available(selection, monkeypatch):
+    app = selection
+    app._dnd_available = False
+    monkeypatch.setattr(
+        "parrotia.app.TkinterDnD.require",
+        Mock(side_effect=RuntimeError("missing tkdnd")),
+    )
+    try:
+        app._setup_drop_target()
+        assert not app._dnd_available
+        assert "unavailable" in app.drop_hint.cget("text")
+        assert app.files_btn.cget("state") == "normal"
+        assert app._drop_error == "missing tkdnd"
+    finally:
+        app._dnd_available = True
+        app._drop_error = ""

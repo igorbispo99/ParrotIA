@@ -125,6 +125,8 @@ def font_rendering(app) -> dict:
 
 def exercise_gui(audio: Path) -> dict:
     """Drive real GUI controls and worker threads under the test display."""
+    from types import SimpleNamespace
+    from parrotia._drop_check import check_drop_support
     from parrotia.app import TranscriberApp
     from parrotia.transcriber import LANGUAGES
 
@@ -132,6 +134,7 @@ def exercise_gui(audio: Path) -> dict:
     output.mkdir(exist_ok=True)
     dialogs = []
     app = TranscriberApp()
+    drop_report = check_drop_support(app)
     identity = desktop_identity(app)
     fonts = font_rendering(app)
     app.model_var.set("tiny")
@@ -165,7 +168,8 @@ def exercise_gui(audio: Path) -> dict:
         ),
     ):
         try:
-            app.file_entry.insert(0, str(audio))
+            data = app.tk.call("format", "%s", (str(audio),))
+            assert app._drop_files(SimpleNamespace(data=data)) == "copy"
             app.update()
             app.transcribe_btn.invoke()
             wait()
@@ -200,6 +204,7 @@ def exercise_gui(audio: Path) -> dict:
             assert "cancel" in app.status.cget("text").lower(), app.status.cget("text")
             return {
                 "fonts": fonts,
+                "drag_and_drop": drop_report,
                 "desktop": identity,
                 "transcription": transcript,
                 "formats": 5,
@@ -291,6 +296,7 @@ def main() -> None:
     if args.exercise_gui:
         report["gui_workflow"] = exercise_gui(args.exercise_gui)
     if args.gui:
+        from parrotia._drop_check import check_drop_support
         from parrotia.app import TranscriberApp
 
         app = TranscriberApp()
@@ -298,6 +304,7 @@ def main() -> None:
         report["fonts"] = font_rendering(app)
         app.withdraw()
         app.update()
+        report["drag_and_drop"] = check_drop_support(app)
         app.destroy()
         report["gui"] = "ok"
     if args.model:

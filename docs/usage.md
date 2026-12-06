@@ -19,9 +19,24 @@ Or use the platform launcher (runs from source; edit the `PYTHON` variable insid
 | Windows  | double-click `run.bat` |
 | macOS / Linux | `chmod +x run.sh && ./run.sh` |
 
-1. Pick a single audio/video **File…**, or a **Folder…** to transcribe every supported file inside it
+1. Drag one or more audio/video files or folders anywhere onto the window, select multiple files with **Files…**, or choose a **Folder…**
 2. Choose a **model**, **language**, **device**, and **output formats**
 3. Click **Transcribe** — each file's outputs are saved next to it (or in a folder you choose) and previewed in the window; a batch reports overall progress and a per-file summary at the end
+
+The input card shows a drop hint before you start and turns green with a
+**Release to select** message while you drag files over the window. After a drop,
+it shows the number of files ready; transcription starts when you click
+**Transcribe**. A new drop replaces the current selection. Folders contribute
+their supported files directly inside them, without searching subfolders, and
+duplicate paths are transcribed once. Unsupported files, missing paths and empty
+folders show an error while preserving the previous selection.
+
+File selection and drops pause while a batch is running and become available
+again after completion or cancellation. This works in the shared Windows, macOS
+and Linux desktop interface, including the Store and Snap packages. Linux uses
+X11/XWayland. Snap's file-access permissions still apply to dropped files; for
+external drives, connect `parrotia:removable-media` as described in the
+[installation guide](installation.md).
 
 ## Command line
 

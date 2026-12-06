@@ -12,6 +12,7 @@ from parrotia import __version__
 datas = [(str(root / "src/parrotia/assets"), "parrotia/assets")]
 binaries = []
 hiddenimports = ["_pywhispercpp", "PIL._tkinter_finder", "PIL._imagingtk"]
+# tkinterdnd2's registered hook bundles the matching native TkDnD/Tcl runtime.
 for package in ("customtkinter", "pywhispercpp", "av", "certifi"):
     package_data, package_binaries, package_imports = collect_all(package)
     datas += package_data

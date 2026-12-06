@@ -8,6 +8,8 @@ datas = [(str(root / "src/parrotia/assets"), "parrotia/assets")]
 binaries = []
 # Pillow loads its Tk bridge dynamically; its Linux finder is otherwise missed.
 hiddenimports = ["PIL._tkinter_finder", "PIL._imagingtk"]
+# tkinterdnd2 >= 0.7 registers its own hook, collecting TkDnD's native library
+# and Tcl scripts for the build's OS, architecture and Tcl/Tk version.
 for package in ("customtkinter", "faster_whisper", "ctranslate2", "av", "onnxruntime", "tokenizers"):
     package_data, package_binaries, package_imports = collect_all(package)
     datas += package_data

@@ -18,6 +18,7 @@
 ## Features
 
 - Transcribe one file or a whole folder, with automatic language detection.
+- Drag and drop multiple audio/video files or folders into the desktop app.
 - Export plain text, Markdown, SRT, VTT, and JSON.
 - Choose Whisper models from `tiny` to `large-v3`, including turbo variants.
 - Use Metal acceleration on Apple Silicon, NVIDIA CUDA, or your CPU.
@@ -49,7 +50,7 @@ see the [installation guide](https://github.com/igorbispo99/ParrotIA/blob/main/d
 
 ## Usage
 
-1. Open **ParrotIA** and choose a **File…** or **Folder…**.
+1. Open **ParrotIA** and drop audio/video files or folders into the window, or choose **Files…** / **Folder…**.
 2. Choose a model, language, and export formats. Leave **Device → auto** to start.
 3. Click **Transcribe**. Results save beside the source or in your chosen folder.
 
