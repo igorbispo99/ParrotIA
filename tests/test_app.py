@@ -111,6 +111,10 @@ class TestAppWidgets:
         app.deiconify()
         try:
             app.update()
+            assert app.preview.winfo_viewable(), (
+                f"Tk {app.tk.call('info', 'patchlevel')}: window {app.geometry()}, "
+                f"transcript {app.preview.winfo_width()}×{app.preview.winfo_height()}"
+            )
             next_widget = app.preview.tk_focusNext()
             assert next_widget == app.transcribe_btn, (
                 f"Tk {app.tk.call('info', 'patchlevel')} selected {next_widget}; "

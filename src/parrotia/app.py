@@ -123,7 +123,7 @@ class TranscriberApp(ctk.CTk):
     # ----------------------------------------------------------------- UI ---
     def _build_ui(self) -> None:
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(4, weight=1)
+        self.grid_rowconfigure(4, weight=1, minsize=120)
 
         self._build_hero()
 
@@ -191,14 +191,14 @@ class TranscriberApp(ctk.CTk):
         # --- Preview --------------------------------------------------------
         preview_card = self._card(row=4, weight_row=1)
         preview_card.grid_columnconfigure(0, weight=1)
-        preview_card.grid_rowconfigure(1, weight=1)
+        preview_card.grid_rowconfigure(1, weight=1, minsize=60)
         self._heading(preview_card, "Transcript", row=0, columnspan=2)
         self.preview = Text(
             preview_card,
             name="transcript",
             wrap="word",
             takefocus=True,
-            height=1,
+            height=6,
             relief="flat",
             highlightthickness=2,
             highlightcolor=BLUE,
