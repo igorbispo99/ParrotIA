@@ -5,6 +5,22 @@
 Run these commands from the repository root. For development setup and release
 publication, see [Development and releases](development.md).
 
+## Check desktop control appearance
+
+All desktop packages use the same ParrotIA control theme. The standalone and
+installed EXE/MSIX, macOS app/DMG, and Linux DEB/RPM smoke tests include a
+`control_appearance` report. Snap's `parrotia.check --gui` runs the same check.
+It verifies themed layouts, bundled image colors, readable field text, and
+light/dark transitions at 100%, 150% and 200% widget scaling, without model
+downloads or screen-capture permissions.
+
+Run the source check with `python -m parrotia._ui_check ui-appearance.json`
+(prefix with `xvfb-run -a` on a headless Linux host). CI runs it on native
+Windows, macOS and Linux runners and retains the report alongside coverage.
+Both supported CustomTkinter major versions are exercised across the matrix.
+The Homebrew, WinGet and AUR recipes reuse the corresponding tested desktop
+artifacts; updating those recipes requires the hashes of the rebuilt release.
+
 ## Build the Windows installer locally
 
 Use 64-bit Python 3.12 and [Inno Setup 6 or newer](https://jrsoftware.org/isdl.php)
