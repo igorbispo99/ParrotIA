@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import threading
+from unittest.mock import Mock
 
 import pytest
 
@@ -91,42 +92,45 @@ class TestAppWidgets:
         assert hasattr(app, "format_vars")
         assert len(app.format_vars) > 0
 
-    def test_preview_keyboard_focus_and_running_actions(self, app):
+    def test_preview_keyboard_focus_and_running_actions(self, app, monkeypatch):
+        # Use real Tk traversal and events. Hosted Windows and macOS runners
+        # can map the test window without granting it native keyboard focus.
+        focused = app.preview
+
+        def focus_on(widget):
+            nonlocal focused
+            focused = widget
+
+        monkeypatch.setattr(app, "focus_get", lambda: focused)
+        monkeypatch.setattr(
+            app.transcribe_btn, "focus_set", lambda: focus_on(app.transcribe_btn)
+        )
+        monkeypatch.setattr(
+            app.cancel_btn, "focus_set", lambda: focus_on(app.cancel_btn)
+        )
         app.deiconify()
         try:
             app.update()
-            # Let the native window manager activate the top-level before
-            # focusing a child. Activating and focusing a child in one call
-            # leaves focus on the root with some Tk/OS combinations.
-            app.focus_force()
-            app.update()
-            app.preview.focus_set()
-            app.update()
-            assert app.focus_get() == app.preview
             next_widget = app.preview.tk_focusNext()
             assert next_widget == app.transcribe_btn, (
                 f"Tk {app.tk.call('info', 'patchlevel')} selected {next_widget}; "
                 f"Transcribe is viewable: {bool(app.transcribe_btn.winfo_viewable())}"
             )
-            app.preview.event_generate("<Tab>")
-            app.update()
-            assert app.focus_get() == app.transcribe_btn
-            app.transcribe_btn.event_generate("<Tab>")
-            app.update()
-            assert app.focus_get() == app.status
-            app.transcribe_btn.focus_set()
-            app.update()
+            app.preview.event_generate("<<NextWindow>>")
+            assert focused == app.transcribe_btn
+            assert app.transcribe_btn.tk_focusNext() == app.status
+            assert app.transcribe_btn.tk_focusPrev() == app.preview
+            previous = app.preview.tk_focusPrev()
+            previous_focus = Mock()
+            monkeypatch.setattr(previous, "focus_set", previous_focus)
+            app.preview.event_generate("<<PrevWindow>>")
+            previous_focus.assert_called_once_with()
+
             app._set_running(True)
-            assert app.focus_get() == app.cancel_btn
+            assert focused == app.cancel_btn
+            assert app.preview.tk_focusNext() == app.cancel_btn
             app._set_running(False)
-            back_tab = (
-                "<ISO_Left_Tab>"
-                if app.tk.call("tk", "windowingsystem") == "x11"
-                else "<Shift-Tab>"
-            )
-            app.transcribe_btn.event_generate(back_tab)
-            app.update()
-            assert app.focus_get() == app.preview
+            assert focused == app.transcribe_btn
             assert app.preview.cget("state") == "disabled"
         finally:
             app._set_running(False)

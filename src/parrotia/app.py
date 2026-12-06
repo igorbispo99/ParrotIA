@@ -211,10 +211,12 @@ class TranscriberApp(ctk.CTk):
         self.preview.configure(yscrollcommand=scroll.set)
         self.preview.grid(row=1, column=0, sticky="nsew", padx=(12, 0), pady=(0, 12))
         scroll.grid(row=1, column=1, sticky="ns", padx=(0, 12), pady=(0, 12))
-        # Tk's Text class normally consumes Tab for indentation.
-        self.preview.bind("<Tab>", lambda event: self._leave_preview(forward=True))
+        # Handle traversal before the Text class bindings consume Tab.
         self.preview.bind(
-            "<Shift-Tab>", lambda event: self._leave_preview(forward=False)
+            "<<NextWindow>>", lambda event: self._leave_preview(forward=True)
+        )
+        self.preview.bind(
+            "<<PrevWindow>>", lambda event: self._leave_preview(forward=False)
         )
         if self.tk.call("tk", "windowingsystem") == "x11":
             self.preview.bind(
