@@ -79,10 +79,16 @@ only that version's changelog section; the complete history stays in
 [`CHANGELOG.md`](../CHANGELOG.md), then push a matching tag (use the version you just set):
 
 ```bash
-# Example for the next patch release:
-git tag v1.5.3
-git push origin v1.5.3
+# Example for this feature release:
+git tag v1.6.0
+git push origin v1.6.0
 ```
+
+Publication waits for the complete CI suite, Windows/macOS/Linux installer
+checks, strictly confined Snap QA on AMD64 and ARM64, and the Microsoft Store
+MSIX installation and packaging checks. PyPI publication also waits for these
+gates and the GitHub release. A manual run of `Release` validates the packages
+without publishing; only version tags publish.
 
 Each tag must have a matching `## [<version>]` entry in `CHANGELOG.md`.
 `packaging/release_notes.py` extracts that section and puts links to the actual

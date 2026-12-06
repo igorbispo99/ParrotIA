@@ -21,6 +21,7 @@
     <p>Features:</p>
     <ul>
       <li>Transcribe single files or whole folders in one batch</li>
+      <li>Drag and drop multiple audio/video files or folders into the window</li>
       <li>Save as plain text, Markdown, SRT or WebVTT subtitles, or JSON</li>
       <li>Automatic language detection, or choose from many languages</li>
       <li>Several model sizes, from fast to most accurate</li>
@@ -76,6 +77,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.6.0" date="2026-12-06">
+      <description>
+        <p>Drag and drop multiple audio/video files or folders into the window, with hover feedback and batch transcription. The file picker also supports multiple files.</p>
+        <p>Improved Snap desktop appearance, launcher grouping and bundled native drag-and-drop support.</p>
+      </description>
+    </release>
     <release version="1.4.1" date="2026-11-16"><description><p>Compatible with CustomTkinter 6.</p></description></release>
     <release version="1.4.0" date="2026-11-13">
       <description>

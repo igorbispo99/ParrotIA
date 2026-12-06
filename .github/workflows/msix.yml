@@ -7,6 +7,7 @@ name: Microsoft Store package
 # test passes. Upload that artifact manually in Partner Center.
 
 on:
+  workflow_call: {}
   workflow_dispatch: {}
   push:
     # msix/** are development branches for iterating on this workflow.
