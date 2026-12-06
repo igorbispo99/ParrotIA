@@ -297,6 +297,7 @@ def main() -> None:
         report["gui_workflow"] = exercise_gui(args.exercise_gui)
     if args.gui:
         from parrotia._drop_check import check_drop_support
+        from parrotia._ui_check import check_control_appearance
         from parrotia.app import TranscriberApp
 
         app = TranscriberApp()
@@ -305,6 +306,7 @@ def main() -> None:
         app.withdraw()
         app.update()
         report["drag_and_drop"] = check_drop_support(app)
+        report["control_appearance"] = check_control_appearance(app)
         app.destroy()
         report["gui"] = "ok"
     if args.model:
