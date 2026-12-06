@@ -20,6 +20,7 @@ def _smoke_test(report: Path) -> None:
 
     from parrotia import __version__
     from parrotia._drop_check import check_drop_support
+    from parrotia._ui_check import check_control_appearance
     from parrotia.app import TranscriberApp
 
     stream = io.BytesIO()
@@ -76,6 +77,7 @@ def _smoke_test(report: Path) -> None:
     app.withdraw()
     app.update()
     details["drag_and_drop"] = check_drop_support(app)
+    details["control_appearance"] = check_control_appearance(app)
     app.destroy()
     report.write_text(
         json.dumps(

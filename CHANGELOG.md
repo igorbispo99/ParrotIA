@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Restore ParrotIA's rounded, consistently colored controls, dropdown arrows,
+  checkboxes and transcript in light and dark mode across desktop builds,
+  including Snap, while retaining native keyboard navigation and text selection.
+- Check control appearance in desktop installer smoke tests and native CI,
+  including light/dark mode and 100%, 150% and 200% widget scaling.
+
 ## [1.6.0] - 2026-12-06
 
 ### Added

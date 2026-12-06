@@ -19,6 +19,19 @@ from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 
 from . import formats
 from ._inputs import collect_audio_files, resolve_inputs
+from ._theme import (
+    BLUE,
+    CARD_BG,
+    CARD_SOFT,
+    CORAL,
+    GOLD,
+    GREEN,
+    INK,
+    MUTED,
+    TEAL_DARK,
+    WINDOW_BG,
+    ControlTheme,
+)
 from .resources import (
     LICENSE_URL,
     PRIVACY_URL,
@@ -40,25 +53,9 @@ from .transcriber import (
 ctk.set_appearance_mode("System")
 ctk.set_default_color_theme("blue")
 
-# --- Brand palette, drawn from banner.png ----------------------------------
-# A tropical macaw over a teal sea: parrot-green body, golden belly, sky-blue
-# wings and a coral face. These few colours give the whole UI its personality.
-TEAL_DARK = "#0E7C7B"  # the sea behind the parrot
-GREEN = "#1FAE6B"  # parrot body  -> primary "go" actions
-GOLD = "#F4B740"  # golden belly -> the "IA" in the wordmark, highlights
-BLUE = "#2D7DD2"  # wing blue
-CORAL = "#EF5B5B"  # parrot face  -> invalid drop / error
-
-# Tuple colours are (light-mode, dark-mode) so the theme adapts to the system.
 # Reverse-DNS application ID shared by the desktop entry, icon and AppStream
 # metadata (packaging/linux/io.github.igorbispo99.ParrotIA.*).
 APP_ID = "io.github.igorbispo99.ParrotIA"
-
-WINDOW_BG = ("#E8F6F4", "#0B2B2C")
-CARD_BG = ("#FFFFFF", "#10393A")
-CARD_SOFT = ("#F3FBFA", "#0E3233")
-INK = ("#0E3233", "#EAF6F4")
-MUTED = ("#5A7572", "#8FB7B5")
 
 # Banner-style feature badges: (label, colour).
 _BADGES = [
@@ -116,7 +113,9 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self._drop_error = ""
         self._shutdown_complete = threading.Event()
 
+        self._control_theme = ControlTheme(self)
         self._build_ui()
+        self._control_theme.refresh()
         self._setup_drop_target()
         self._appearance_watcher = None
         if sys.platform == "linux":
@@ -131,9 +130,19 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             self.createcommand("::tk::mac::Quit", self._on_close)
 
     # ----------------------------------------------------------------- UI ---
+    def _set_appearance_mode(self, mode_string):
+        super()._set_appearance_mode(mode_string)
+        if hasattr(self, "_control_theme"):
+            self._control_theme.refresh()
+
+    def _set_scaling(self, new_widget_scaling, new_window_scaling):
+        super()._set_scaling(new_widget_scaling, new_window_scaling)
+        if hasattr(self, "_control_theme"):
+            self._control_theme.refresh()
+
     def _build_ui(self) -> None:
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(4, weight=1, minsize=120)
+        self.grid_rowconfigure(4, weight=1, minsize=124)
 
         self._build_hero()
 
@@ -159,6 +168,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self.file_entry = ttk.Entry(
             file_frame,
             name="input_path",
+            font=self._control_theme.font,
             textvariable=self.input_var,
             takefocus=True,
         )
@@ -209,10 +219,12 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         out_row = ctk.CTkFrame(output, fg_color="transparent")
         out_row.grid(row=2, column=0, sticky="ew", padx=8, pady=(4, 12))
         out_row.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(out_row, text="Output folder (optional)", text_color=MUTED).grid(
-            row=0, column=0, columnspan=2, sticky="w", padx=4
+        ctk.CTkLabel(
+            out_row, text="Output folder (optional)", text_color=MUTED, height=22
+        ).grid(row=0, column=0, columnspan=2, sticky="w", padx=4)
+        self.outdir_entry = ttk.Entry(
+            out_row, name="output_folder", takefocus=True, font=self._control_theme.font
         )
-        self.outdir_entry = ttk.Entry(out_row, name="output_folder", takefocus=True)
         self.outdir_entry.grid(row=1, column=0, sticky="ew", padx=(4, 8))
         self._action_button(out_row, "Choose output folder…", self._browse_outdir).grid(
             row=1, column=1, padx=(0, 4)
@@ -257,10 +269,12 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         # --- Actions --------------------------------------------------------
         bar = ctk.CTkFrame(self, fg_color="transparent")
         self.transcribe_btn = self._action_button(
-            bar, "Transcribe", self._start_transcription
+            bar, "Transcribe", self._start_transcription, style="Primary.TButton"
         )
         self.transcribe_btn.pack(side="left")
-        self.cancel_btn = self._action_button(bar, "Cancel", self._cancel_transcription)
+        self.cancel_btn = self._action_button(
+            bar, "Cancel", self._cancel_transcription, style="Cancel.TButton"
+        )
         self.cancel_btn.configure(state="disabled", takefocus=False)
         self.cancel_btn.pack(side="right")
 
@@ -275,6 +289,8 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self.status = ttk.Entry(
             self,
             name="transcription_status",
+            style="Status.TEntry",
+            font=self._control_theme.font,
             textvariable=self._status_text,
             state="readonly",
             takefocus=True,
@@ -289,11 +305,15 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             ("License and source", lambda: open_url(LICENSE_URL)),
             ("Third-party notices", self._show_notices),
         ):
-            self._action_button(footer, label, command).pack(side="left", padx=(0, 4))
+            self._action_button(footer, label, command, style="Link.TButton").pack(
+                side="left", padx=(0, 4)
+            )
 
     @staticmethod
-    def _action_button(parent, label, command) -> ttk.Button:
-        button = ttk.Button(parent, text=label, command=command, takefocus=True)
+    def _action_button(parent, label, command, **kwargs) -> ttk.Button:
+        button = ttk.Button(
+            parent, text=label, command=command, takefocus=True, **kwargs
+        )
 
         def activate(_event):
             button.invoke()
@@ -371,7 +391,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
     def _card(self, row: int, weight_row: bool = False) -> ctk.CTkFrame:
         card = ctk.CTkFrame(self, fg_color=CARD_BG, corner_radius=14)
         sticky = "nsew" if weight_row else "ew"
-        card.grid(row=row, column=0, sticky=sticky, padx=16, pady=(0, 12))
+        card.grid(row=row, column=0, sticky=sticky, padx=16, pady=(0, 10))
         return card
 
     def _heading(self, parent, text: str, row: int, columnspan: int = 1) -> None:
@@ -382,22 +402,23 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             text_color=INK,
             font=ctk.CTkFont(size=14, weight="bold"),
         ).grid(
-            row=row, column=0, columnspan=columnspan, sticky="w", padx=14, pady=(12, 8)
+            row=row, column=0, columnspan=columnspan, sticky="w", padx=14, pady=(6, 2)
         )
 
     def _add_option(self, parent, row, col, label, values, variable) -> None:
         ctk.CTkLabel(parent, text=label, anchor="w", text_color=MUTED).grid(
-            row=row, column=col, sticky="w", padx=(14, 6), pady=10
+            row=row, column=col, sticky="w", padx=(14, 6), pady=6
         )
         ttk.Combobox(
             parent,
             name=label.lower(),
+            font=self._control_theme.font,
             values=values,
             textvariable=variable,
             state="readonly",
             takefocus=True,
             width=16,
-        ).grid(row=row, column=col + 1, sticky="ew", padx=(0, 14), pady=10)
+        ).grid(row=row, column=col + 1, sticky="ew", padx=(0, 14), pady=6)
 
     # ------------------------------------------------------------ actions ---
     def _setup_drop_target(self) -> None:

@@ -87,6 +87,24 @@ class TestAppInit:
 
 
 class TestAppWidgets:
+    def test_installed_package_appearance_check(self, app):
+        from parrotia._ui_check import check_control_appearance
+
+        report = check_control_appearance(app)
+        assert len(report["checks"]) == 6
+        assert report["platform"] == sys.platform
+
+    def test_package_check_rejects_unstyled_controls(self, app):
+        from tkinter import ttk
+        from parrotia._ui_check import check_control_appearance
+
+        try:
+            ttk.Style(app).theme_use("clam")
+            with pytest.raises(RuntimeError, match="unstyled native theme"):
+                check_control_appearance(app)
+        finally:
+            app._control_theme.refresh()
+
     def test_packaged_logo_exists(self, app):
         assert app._logo is not None
 
@@ -147,6 +165,111 @@ class TestAppWidgets:
             assert app.preview.cget("state") == "disabled"
         finally:
             app._set_running(False)
+            app.withdraw()
+
+    @pytest.mark.parametrize("mode,index", [("Dark", 1), ("Light", 0)])
+    def test_native_controls_follow_appearance(self, app, mode, index):
+        import customtkinter as ctk
+        from tkinter import ttk
+
+        from parrotia.app import CARD_SOFT, INK, WINDOW_BG
+
+        previous = ctk.get_appearance_mode()
+        try:
+            ctk.set_appearance_mode(mode)
+            app.update_idletasks()
+            style = ttk.Style(app)
+            assert app.preview.cget("background") == CARD_SOFT[index]
+            assert app.preview.cget("foreground") == INK[index]
+            assert (
+                style.lookup("TCombobox", "fieldbackground", ("readonly",))
+                == CARD_SOFT[index]
+            )
+            assert (
+                style.lookup("Status.TEntry", "fieldbackground", ("readonly",))
+                == WINDOW_BG[index]
+            )
+            combo = next(app._control_theme._comboboxes(app))
+            if app.tk.call("tk", "windowingsystem") != "aqua":
+                popup = app.tk.call("ttk::combobox::PopdownWindow", combo)
+                assert (
+                    app.tk.call(f"{popup}.f.l", "cget", "-background")
+                    == CARD_SOFT[index]
+                )
+            assert str(app.status.cget("state")) == "readonly"
+            assert str(combo.cget("state")) == "readonly"
+        finally:
+            ctk.set_appearance_mode(previous)
+
+    @pytest.mark.parametrize("scale", [1, 1.5, 2])
+    def test_styled_controls_fit_default_window_at_each_scale(self, app, scale):
+        import customtkinter as ctk
+        from tkinter import font, ttk
+
+        old_widget_scale = ctk.ScalingTracker.widget_scaling
+        old_window_scale = ctk.ScalingTracker.window_scaling
+        app.deiconify()
+        try:
+            ctk.set_widget_scaling(scale)
+            ctk.set_window_scaling(scale)
+            app.update()
+            assert app.preview.winfo_height() >= 48
+
+            def controls(parent):
+                for child in parent.winfo_children():
+                    if isinstance(
+                        child, (ttk.Button, ttk.Entry, ttk.Combobox, ttk.Checkbutton)
+                    ):
+                        yield child
+                    else:
+                        yield from controls(child)
+
+            for widget in controls(app):
+                assert widget.winfo_viewable()
+                if isinstance(widget, (ttk.Entry, ttk.Combobox)):
+                    # Entry/combobox text uses the widget's font option; a
+                    # style font alone leaves it tiny beside scaled controls.
+                    rendered_font = font.Font(root=app, font=widget.cget("font"))
+                    assert rendered_font.metrics("linespace") >= int(12 * scale)
+                assert (
+                    widget.winfo_rooty() + widget.winfo_height()
+                    <= app.winfo_rooty() + app.winfo_height()
+                ), str(widget)
+                assert (
+                    widget.winfo_rootx() + widget.winfo_width()
+                    <= app.winfo_rootx() + app.winfo_width()
+                ), str(widget)
+            assert app.preview.tk_focusNext() == app.transcribe_btn
+        finally:
+            ctk.set_widget_scaling(old_widget_scale)
+            ctk.set_window_scaling(old_window_scale)
+            app.withdraw()
+
+    def test_styled_scrollbar_can_drag_transcript(self, app):
+        from tkinter import ttk
+
+        app.deiconify()
+        app._set_preview("\n".join(f"Transcript line {i}" for i in range(100)))
+        try:
+            app.update()
+            scroll = next(
+                child
+                for child in app.preview.master.winfo_children()
+                if isinstance(child, ttk.Scrollbar)
+            )
+            x = scroll.winfo_width() // 2
+            y = next(
+                y
+                for y in range(scroll.winfo_height())
+                if scroll.identify(x, y).endswith("thumb")
+            )
+            scroll.event_generate("<ButtonPress-1>", x=x, y=y)
+            scroll.event_generate("<B1-Motion>", x=x, y=y + 20)
+            scroll.event_generate("<ButtonRelease-1>", x=x, y=y + 20)
+            app.update()
+            assert app.preview.yview()[0] > 0
+        finally:
+            app._set_preview("Your transcript will land right here…")
             app.withdraw()
 
 
