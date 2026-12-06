@@ -97,6 +97,12 @@ class TestAppWidgets:
             app.update()
             app.preview.focus_force()
             app.update()
+            assert app.focus_get() == app.preview
+            next_widget = app.preview.tk_focusNext()
+            assert next_widget == app.transcribe_btn, (
+                f"Tk {app.tk.call('info', 'patchlevel')} selected {next_widget}; "
+                f"Transcribe is viewable: {bool(app.transcribe_btn.winfo_viewable())}"
+            )
             app.preview.event_generate("<Tab>")
             app.update()
             assert app.focus_get() == app.transcribe_btn
