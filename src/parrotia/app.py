@@ -132,7 +132,7 @@ class TranscriberApp(ctk.CTk):
         file_frame.grid_columnconfigure(0, weight=1)
         self._heading(file_frame, "Audio or video file or folder", row=0, columnspan=3)
 
-        self.file_entry = ttk.Entry(file_frame, name="input_path")
+        self.file_entry = ttk.Entry(file_frame, name="input_path", takefocus=True)
         self.file_entry.grid(row=1, column=0, sticky="ew", padx=(14, 8), pady=(0, 14))
         self._action_button(file_frame, "File…", self._browse_input).grid(
             row=1, column=1, padx=(0, 6), pady=(0, 14)
@@ -171,9 +171,9 @@ class TranscriberApp(ctk.CTk):
         defaults = {"txt", "md", "srt"}
         for i, fmt in enumerate(formats.WRITERS):
             var = ctk.BooleanVar(value=fmt in defaults)
-            ttk.Checkbutton(formats_row, text=fmt.upper(), variable=var).grid(
-                row=0, column=i, padx=6, pady=4
-            )
+            ttk.Checkbutton(
+                formats_row, text=fmt.upper(), variable=var, takefocus=True
+            ).grid(row=0, column=i, padx=6, pady=4)
             self.format_vars[fmt] = var
 
         out_row = ctk.CTkFrame(output, fg_color="transparent")
@@ -182,7 +182,7 @@ class TranscriberApp(ctk.CTk):
         ctk.CTkLabel(out_row, text="Output folder (optional)", text_color=MUTED).grid(
             row=0, column=0, columnspan=2, sticky="w", padx=4
         )
-        self.outdir_entry = ttk.Entry(out_row, name="output_folder")
+        self.outdir_entry = ttk.Entry(out_row, name="output_folder", takefocus=True)
         self.outdir_entry.grid(row=1, column=0, sticky="ew", padx=(4, 8))
         self._action_button(out_row, "Choose output folder…", self._browse_outdir).grid(
             row=1, column=1, padx=(0, 4)
@@ -229,7 +229,7 @@ class TranscriberApp(ctk.CTk):
         )
         self.transcribe_btn.pack(side="left")
         self.cancel_btn = self._action_button(bar, "Cancel", self._cancel_transcription)
-        self.cancel_btn.configure(state="disabled")
+        self.cancel_btn.configure(state="disabled", takefocus=False)
         self.cancel_btn.pack(side="right")
 
         bar.grid(row=5, column=0, sticky="ew", padx=16, pady=(0, 8))
@@ -245,6 +245,7 @@ class TranscriberApp(ctk.CTk):
             name="transcription_status",
             textvariable=self._status_text,
             state="readonly",
+            takefocus=True,
         )
         self.status.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 4))
 
@@ -260,7 +261,7 @@ class TranscriberApp(ctk.CTk):
 
     @staticmethod
     def _action_button(parent, label, command) -> ttk.Button:
-        button = ttk.Button(parent, text=label, command=command)
+        button = ttk.Button(parent, text=label, command=command, takefocus=True)
 
         def activate(_event):
             button.invoke()
@@ -362,6 +363,7 @@ class TranscriberApp(ctk.CTk):
             values=values,
             textvariable=variable,
             state="readonly",
+            takefocus=True,
             width=16,
         ).grid(row=row, column=col + 1, sticky="ew", padx=(0, 14), pady=10)
 
@@ -633,8 +635,12 @@ class TranscriberApp(ctk.CTk):
     # -------------------------------------------------------------- state ---
     def _set_running(self, running: bool) -> None:
         focus = self.focus_get()
-        self.transcribe_btn.configure(state="disabled" if running else "normal")
-        self.cancel_btn.configure(state="normal" if running else "disabled")
+        self.transcribe_btn.configure(
+            state="disabled" if running else "normal", takefocus=not running
+        )
+        self.cancel_btn.configure(
+            state="normal" if running else "disabled", takefocus=running
+        )
         if running and focus == self.transcribe_btn:
             self.cancel_btn.focus_set()
         elif not running and focus == self.cancel_btn:
@@ -657,8 +663,8 @@ class TranscriberApp(ctk.CTk):
         if watcher is not None:
             watcher.stop()
         self._cancel_event.set()
-        self.transcribe_btn.configure(state="disabled")
-        self.cancel_btn.configure(state="disabled")
+        self.transcribe_btn.configure(state="disabled", takefocus=False)
+        self.cancel_btn.configure(state="disabled", takefocus=False)
         self.progress.stop()
         self._set_status("Closing — cancelling transcription…")
 
