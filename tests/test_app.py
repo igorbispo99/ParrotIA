@@ -212,7 +212,13 @@ class TestAppWidgets:
 
         old_widget_scale = ctk.ScalingTracker.widget_scaling
         old_window_scale = ctk.ScalingTracker.window_scaling
+        # Exercise DPI changes after the native window manager has applied the
+        # initial geometry. Scaling an unmapped, previously withdrawn test
+        # window can otherwise use Tk's temporary minimum-size geometry.
+        app._set_scaled_min_max()
+        app.geometry("860x820")
         app.deiconify()
+        app.update()
         try:
             ctk.set_widget_scaling(scale)
             ctk.set_window_scaling(scale)
@@ -247,6 +253,9 @@ class TestAppWidgets:
         finally:
             ctk.set_widget_scaling(old_widget_scale)
             ctk.set_window_scaling(old_window_scale)
+            app._set_scaled_min_max()
+            app.geometry("860x820")
+            app.update_idletasks()
             app.withdraw()
 
     def test_styled_scrollbar_can_drag_transcript(self, app):
