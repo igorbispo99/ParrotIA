@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Native drag and drop of multiple audio/video files and folders in the shared
+  Windows, macOS and Linux desktop app, with an idle hint, hover highlight,
+  selection count and inline validation. The file picker also accepts multiple
+  files, and drops use the existing batch transcription and cancellation flow.
+- Native TkDnD event/GUI tests and mandatory frozen-app and installed-Snap
+  drag-and-drop smoke checks, including paths with spaces and Unicode.
+
 ### Fixed
 - Match GNOME's launcher to Tk's actual window class so the running Snap groups
   under its existing icon, and follow the desktop portal's dark/light preference.

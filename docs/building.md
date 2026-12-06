@@ -123,6 +123,12 @@ installers require no separate Python installation. The **Linux installers** CI 
 packages by installing, running the frozen app, and uninstalling on an Ubuntu
 runner and in a clean Fedora container on each architecture before release.
 
+For the separate Fedora source RPM in `packaging/fedora/parrotia.spec`, build
+the provided `python-tkinterdnd2.spec` dependency alongside CustomTkinter and
+darkdetect. It removes the wheel's precompiled TkDnD libraries and uses Fedora's
+`tkdnd` package. Standalone DEB/RPM installers include the native runtime through
+tkinterdnd2's PyInstaller hook.
+
 On Apple Silicon with OrbStack, create a native build machine and run the same
 commands above inside it (the repository is accessible through the shared macOS
 path):

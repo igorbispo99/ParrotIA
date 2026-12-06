@@ -13,10 +13,12 @@ from pathlib import Path
 from typing import Optional
 
 import customtkinter as ctk
-from tkinter import filedialog, messagebox
+from tkinter import TclError, filedialog, messagebox
+from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 from PIL import Image
 
 from . import formats
+from ._inputs import collect_audio_files, resolve_inputs
 from .resources import (
     LICENSE_URL,
     PRIVACY_URL,
@@ -74,7 +76,7 @@ _AUDIO_FILETYPES = [
 ]
 
 
-class TranscriberApp(ctk.CTk):
+class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
     def __init__(self) -> None:
         initial_appearance = None
         if sys.platform == "linux":
@@ -109,9 +111,15 @@ class TranscriberApp(ctk.CTk):
         self._total_jobs = 0
         self._downloading = False
         self._closing = False
+        self._running = False
+        self._input_files: tuple[Path, ...] = ()
+        self._input_error = ""
+        self._dnd_available = False
+        self._drop_error = ""
         self._shutdown_complete = threading.Event()
 
         self._build_ui()
+        self._setup_drop_target()
         self._appearance_watcher = None
         if sys.platform == "linux":
             from ._desktop import AppearanceWatcher
@@ -131,28 +139,44 @@ class TranscriberApp(ctk.CTk):
 
         self._build_hero()
 
-        # --- Input selection (a single file, or a whole folder) -------------
+        # --- Input selection (files, folders, or a native drop) -------------
         file_frame = self._card(row=1)
+        self.input_card = file_frame
+        file_frame.configure(border_width=2, border_color=BLUE)
         file_frame.grid_columnconfigure(0, weight=1)
-        self._heading(file_frame, "Choose audio or video", row=0)
+        self.drop_hint = ctk.CTkLabel(
+            file_frame,
+            text="Drag and drop audio/video files or folders anywhere in this window.",
+            font=ctk.CTkFont(size=14, weight="bold"),
+            text_color=INK,
+            anchor="w",
+            justify="left",
+            wraplength=660,
+        )
+        self.drop_hint.grid(
+            row=0, column=0, columnspan=3, sticky="ew", padx=14, pady=(8, 6)
+        )
 
+        self.input_var = ctk.StringVar()
         self.file_entry = ctk.CTkEntry(
             file_frame,
+            textvariable=self.input_var,
             height=38,
             border_color=BLUE,
-            placeholder_text="Pick a file — or a whole folder to batch them all…",
+            placeholder_text="Drop audio/video files or folders anywhere in this window…",
         )
         self.file_entry.grid(row=1, column=0, sticky="ew", padx=(14, 8), pady=(0, 14))
-        ctk.CTkButton(
+        self.files_btn = ctk.CTkButton(
             file_frame,
-            text="File…",
+            text="Files…",
             width=84,
             height=38,
             fg_color=BLUE,
             hover_color="#246CB8",
             command=self._browse_input,
-        ).grid(row=1, column=1, padx=(0, 6), pady=(0, 14))
-        ctk.CTkButton(
+        )
+        self.files_btn.grid(row=1, column=1, padx=(0, 6), pady=(0, 14))
+        self.folder_btn = ctk.CTkButton(
             file_frame,
             text="Folder…",
             width=92,
@@ -160,7 +184,9 @@ class TranscriberApp(ctk.CTk):
             fg_color=BLUE,
             hover_color="#246CB8",
             command=self._browse_folder,
-        ).grid(row=1, column=2, padx=(0, 14), pady=(0, 14))
+        )
+        self.folder_btn.grid(row=1, column=2, padx=(0, 14), pady=(0, 14))
+        self.input_var.trace_add("write", self._input_edited)
 
         # --- Options --------------------------------------------------------
         options = self._card(row=2)
@@ -391,27 +417,105 @@ class TranscriberApp(ctk.CTk):
         ).grid(row=row, column=col + 1, sticky="ew", padx=(0, 14), pady=10)
 
     # ------------------------------------------------------------ actions ---
+    def _setup_drop_target(self) -> None:
+        try:
+            # CTk owns the root. Attach TkDnD to that root instead of creating
+            # a second Tk interpreter (which breaks CTk on macOS).
+            self.TkdndVersion = TkinterDnD.require(self)
+            self.drop_target_register(DND_FILES)
+            self.dnd_bind("<<DropEnter>>", self._drag_over)
+            self.dnd_bind("<<DropPosition>>", self._drag_over)
+            self.dnd_bind("<<DropLeave>>", self._drag_leave)
+            self.dnd_bind("<<Drop:DND_Files>>", self._drop_files)
+            self._dnd_available = True
+        except (RuntimeError, TclError) as exc:
+            # A missing native extension must not make the whole GUI unusable.
+            # Package smoke tests require this feature, so broken bundles fail QA.
+            self._drop_error = str(exc)
+        self._reset_drop_feedback()
+
+    def _reset_drop_feedback(self) -> None:
+        self.input_card.configure(border_color=BLUE, fg_color=CARD_BG)
+        color = INK
+        if self._running:
+            text = "Transcribing — you can drop another selection when this batch finishes."
+        elif self._input_error:
+            text = self._input_error
+            color = CORAL
+            self.input_card.configure(border_color=CORAL)
+        elif not self._dnd_available:
+            text = "Drag and drop unavailable. Choose files with Files… or Folder…."
+        elif self._input_files:
+            count = len(self._input_files)
+            text = f"{count} file{'s' if count != 1 else ''} ready. Click Transcribe to start."
+        else:
+            text = "Drag and drop audio/video files or folders anywhere in this window."
+        self.drop_hint.configure(text=text, text_color=color)
+
+    def _input_edited(self, *_args) -> None:
+        # A manually entered path replaces a previous multi-file selection.
+        self._input_files = ()
+        self._input_error = ""
+        self._reset_drop_feedback()
+
+    def _select_inputs(self, paths: list[Path]) -> bool:
+        try:
+            jobs = resolve_inputs(paths)
+        except (OSError, ValueError) as exc:
+            self._input_error = str(exc)
+            self._reset_drop_feedback()
+            return False
+        label = (
+            str(jobs[0])
+            if len(jobs) == 1
+            else f"{len(jobs)} files: " + ", ".join(p.name for p in jobs)
+        )
+        self.input_var.set(label)
+        self._input_files = tuple(jobs)
+        self._reset_drop_feedback()
+        return True
+
+    def _drag_over(self, _event) -> str:
+        if self._closing or self._running:
+            return REFUSE_DROP
+        self.input_card.configure(border_color=GREEN, fg_color=CARD_SOFT)
+        self.drop_hint.configure(
+            text="Release to select audio/video files — then click Transcribe.",
+            text_color=GREEN,
+        )
+        return COPY
+
+    def _drag_leave(self, _event) -> None:
+        if not self._closing:
+            self._reset_drop_feedback()
+
+    def _drop_files(self, event) -> str:
+        if self._closing or self._running:
+            return REFUSE_DROP
+        try:
+            # Native data is a Tcl list, not whitespace-delimited text. This
+            # preserves spaces, braces, Unicode and Windows path separators.
+            paths = [Path(p) for p in self.tk.splitlist(event.data)]
+        except TclError:
+            self._input_error = "Could not read dropped files."
+            self._reset_drop_feedback()
+            return REFUSE_DROP
+        return COPY if self._select_inputs(paths) else REFUSE_DROP
+
     def _browse_input(self) -> None:
-        path = filedialog.askopenfilename(
+        paths = filedialog.askopenfilenames(
             title="Select audio or video", filetypes=_AUDIO_FILETYPES
         )
-        if path:
-            self.file_entry.delete(0, "end")
-            self.file_entry.insert(0, path)
+        if paths:
+            self._select_inputs([Path(p) for p in paths])
 
     def _browse_folder(self) -> None:
         path = filedialog.askdirectory(title="Select a folder of audio/video files")
         if path:
-            self.file_entry.delete(0, "end")
-            self.file_entry.insert(0, path)
+            # Keep a folder as a folder so its contents refresh at start time.
+            self.input_var.set(path)
 
-    @staticmethod
-    def _collect_audio_files(folder: Path) -> "list[Path]":
-        """Supported audio/video files directly inside ``folder``, sorted."""
-        exts = {ext.lower() for ext in SUPPORTED_EXTENSIONS}
-        return sorted(
-            p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in exts
-        )
+    _collect_audio_files = staticmethod(collect_audio_files)
 
     def _browse_outdir(self) -> None:
         path = filedialog.askdirectory(title="Select output folder")
@@ -420,31 +524,16 @@ class TranscriberApp(ctk.CTk):
             self.outdir_entry.insert(0, path)
 
     def _start_transcription(self) -> None:
-        if self._closing or (self._worker and self._worker.is_alive()):
+        if self._closing or self._running or (self._worker and self._worker.is_alive()):
             return
 
         raw_path = self.file_entry.get().strip().strip('"')
-        if not raw_path:
-            messagebox.showwarning(
-                "No input", "Please choose an audio file or a folder first."
-            )
-            return
-        path = Path(raw_path)
-
-        # Resolve the input to a list of files to transcribe: a single file, or
-        # every supported audio/video file directly inside a chosen folder.
-        if path.is_dir():
-            jobs = self._collect_audio_files(path)
-            if not jobs:
-                messagebox.showwarning(
-                    "No audio files",
-                    f"No supported audio/video files were found in:\n{raw_path}",
-                )
-                return
-        elif path.is_file():
-            jobs = [path]
-        else:
-            messagebox.showerror("Not found", f"No such file or folder:\n{raw_path}")
+        try:
+            # Revalidate at start in case a selected file has since disappeared.
+            inputs = self._input_files or ([Path(raw_path)] if raw_path else [])
+            jobs = resolve_inputs(inputs)
+        except (OSError, ValueError) as exc:
+            messagebox.showwarning("Invalid input", str(exc))
             return
 
         selected_formats = [f for f, v in self.format_vars.items() if v.get()]
@@ -657,8 +746,12 @@ class TranscriberApp(ctk.CTk):
 
     # -------------------------------------------------------------- state ---
     def _set_running(self, running: bool) -> None:
+        self._running = running
         self.transcribe_btn.configure(state="disabled" if running else "normal")
         self.cancel_btn.configure(state="normal" if running else "disabled")
+        for widget in (self.file_entry, self.files_btn, self.folder_btn):
+            widget.configure(state="disabled" if running else "normal")
+        self._reset_drop_feedback()
 
     def _set_status(self, message: str) -> None:
         self.status.configure(text=message.replace("📥 ", ""))

@@ -19,6 +19,7 @@ def _smoke_test(report: Path) -> None:
     import customtkinter
 
     from parrotia import __version__
+    from parrotia._drop_check import check_drop_support
     from parrotia.app import TranscriberApp
 
     stream = io.BytesIO()
@@ -74,6 +75,7 @@ def _smoke_test(report: Path) -> None:
     app = TranscriberApp()
     app.withdraw()
     app.update()
+    details["drag_and_drop"] = check_drop_support(app)
     app.destroy()
     report.write_text(
         json.dumps(

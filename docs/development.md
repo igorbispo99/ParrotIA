@@ -29,6 +29,21 @@ the unit tests; audio decoding and available GUI tests use installed libraries.
 Installer builds separately smoke-test the frozen app. GUI tests skip when
 a display is unavailable.
 
+Drag-and-drop tests load the native TkDnD library, send hover/drop/leave events
+through its Tcl dispatcher, and run a dropped batch with a mocked transcription
+engine. CI requires a display and covers Windows, macOS (Intel and Apple
+Silicon), Linux (x86-64 and ARM64), Python 3.9–3.12, and CustomTkinter 5.2.2/6.
+Frozen-app and installed-Snap smoke checks require working TkDnD support and
+verify multi-file path handling and visual feedback through the Tcl dispatcher.
+These automated checks do not simulate dragging from an OS file manager.
+
+For a native desktop check on each installer, drag one file and then multiple
+files (including names with spaces/Unicode) from Explorer, Finder or a Linux file
+manager over the window. Check the idle hint, green hover card, leave/reset,
+selected-file count and output for every file after **Transcribe**. Also try a
+folder, an unsupported file, and a drop during transcription. On Snap, repeat
+with files in an allowed home folder and a connected removable drive.
+
 ## Project structure
 
 | File | Purpose |
