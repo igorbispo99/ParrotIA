@@ -47,7 +47,8 @@ class ControlTheme:
         # per scale so rounded corners remain smooth when moving between DPIs.
         name = f"ParrotIA-{self.scale:g}"
         if name in self.style.theme_names():
-            self.style.theme_use(name)
+            if self.style.theme_use() != name:
+                self.style.theme_use(name)
             return
         self.style.theme_create(name, parent="clam")
         self.style.theme_use(name)
