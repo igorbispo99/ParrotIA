@@ -13,10 +13,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Windows, macOS and Linux desktop app, with an idle hint, hover highlight,
   selection count and inline validation. The file picker also accepts multiple
   files, and drops use the existing batch transcription and cancellation flow.
-- Native TkDnD event/GUI tests and mandatory frozen-app and installed-Snap
-  drag-and-drop smoke checks, including paths with spaces and Unicode.
+- Full keyboard navigation across inputs, options, output formats, transcript,
+  actions and status using native Tk controls, with read-only text selection
+  and predictable focus movement while transcribing or cancelling.
+- Long-recording benchmark reporting in the CLI: word error rate (`--reference`),
+  segment timestamp validation, and peak resident memory (`--measure-memory`) on
+  Linux and macOS.
+- Native TkDnD event/GUI tests, keyboard traversal tests, and mandatory
+  frozen-app and installed-Snap drag-and-drop smoke checks, including paths with
+  spaces and Unicode.
 
 ### Fixed
+- Reduce temporary audio memory allocations in the macOS decoder and keep the
+  transcript viewport visible at compact window sizes.
 - Include TkDnD's Xcursor/Xfixes runtime libraries inside the strictly confined
   Snap, and retain the underlying native loader error in package diagnostics.
 - Match GNOME's launcher to Tk's actual window class so the running Snap groups

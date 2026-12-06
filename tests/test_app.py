@@ -1,19 +1,11 @@
-"""Tests for ``parrotia.app`` — GUI construction (no display required).
-
-These tests verify that the GUI class can be instantiated and that its key
-widgets and methods exist.  They do NOT require a visible display server —
-they use ``withdraw()`` immediately after creation and never enter mainloop.
-
-If Tkinter cannot initialise (e.g. headless CI without Xvfb), these tests
-are skipped automatically.
-"""
+"""Exercise GUI construction and keyboard navigation with a real Tk display."""
 
 from __future__ import annotations
 
-import threading
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -27,17 +19,23 @@ try:
     probe = subprocess.run(
         [sys.executable, "-c", "import tkinter as tk; r = tk.Tk(); r.destroy()"],
         capture_output=True,
+        text=True,
         timeout=20,
     )
-    _HAS_DISPLAY = probe.returncode == 0
-except (OSError, subprocess.TimeoutExpired):
-    _HAS_DISPLAY = False
+    display_error = (
+        None if probe.returncode == 0 else probe.stderr or str(probe.returncode)
+    )
+except (OSError, subprocess.TimeoutExpired) as exc:
+    display_error = str(exc)
 
-if os.environ.get("PARROTIA_REQUIRE_DISPLAY") == "1" and not _HAS_DISPLAY:
-    raise RuntimeError("GUI tests require a working display in this CI job")
+if display_error is not None and (
+    os.getenv("PARROTIA_REQUIRE_GUI_TESTS") == "1"
+    or os.getenv("PARROTIA_REQUIRE_DISPLAY") == "1"
+):
+    raise RuntimeError(f"Tk display required for GUI tests: {display_error}")
 
 pytestmark = pytest.mark.skipif(
-    not _HAS_DISPLAY,
+    display_error is not None,
     reason="No display available (headless CI without Xvfb)",
 )
 
@@ -47,12 +45,7 @@ def app():
     """Inspect one real app lifetime; Tk font caches outlive individual roots."""
     from parrotia.app import TranscriberApp
 
-    import tkinter as tk
-
-    try:
-        instance = TranscriberApp()
-    except tk.TclError as exc:  # display/Tk trouble only; real bugs must fail
-        pytest.skip(f"Cannot create GUI window: {exc}")
+    instance = TranscriberApp()
     instance.withdraw()  # keep it invisible
     yield instance
     instance.destroy()
@@ -107,6 +100,54 @@ class TestAppWidgets:
     def test_format_vars_exist(self, app):
         assert hasattr(app, "format_vars")
         assert len(app.format_vars) > 0
+
+    def test_preview_keyboard_focus_and_running_actions(self, app, monkeypatch):
+        # Use real Tk traversal and events. Hosted Windows and macOS runners
+        # can map the test window without granting it native keyboard focus.
+        focused = app.preview
+
+        def focus_on(widget):
+            nonlocal focused
+            focused = widget
+
+        monkeypatch.setattr(app, "focus_get", lambda: focused)
+        monkeypatch.setattr(
+            app.transcribe_btn, "focus_set", lambda: focus_on(app.transcribe_btn)
+        )
+        monkeypatch.setattr(
+            app.cancel_btn, "focus_set", lambda: focus_on(app.cancel_btn)
+        )
+        app.deiconify()
+        try:
+            app.update()
+            assert app.preview.winfo_viewable(), (
+                f"Tk {app.tk.call('info', 'patchlevel')}: window {app.geometry()}, "
+                f"transcript {app.preview.winfo_width()}×{app.preview.winfo_height()}"
+            )
+            next_widget = app.preview.tk_focusNext()
+            assert next_widget == app.transcribe_btn, (
+                f"Tk {app.tk.call('info', 'patchlevel')} selected {next_widget}; "
+                f"Transcribe is viewable: {bool(app.transcribe_btn.winfo_viewable())}"
+            )
+            app.preview.event_generate("<<NextWindow>>")
+            assert focused == app.transcribe_btn
+            assert app.transcribe_btn.tk_focusNext() == app.status
+            assert app.transcribe_btn.tk_focusPrev() == app.preview
+            previous = app.preview.tk_focusPrev()
+            previous_focus = Mock()
+            monkeypatch.setattr(previous, "focus_set", previous_focus)
+            app.preview.event_generate("<<PrevWindow>>")
+            previous_focus.assert_called_once_with()
+
+            app._set_running(True)
+            assert focused == app.cancel_btn
+            assert app.preview.tk_focusNext() == app.cancel_btn
+            app._set_running(False)
+            assert focused == app.transcribe_btn
+            assert app.preview.cget("state") == "disabled"
+        finally:
+            app._set_running(False)
+            app.withdraw()
 
 
 @pytest.fixture()
@@ -220,13 +261,13 @@ def test_drops_are_refused_while_busy_or_closing(selection, tmp_path):
     path = tmp_path / "clip.wav"
     path.touch()
     app._set_running(True)
-    assert app.file_entry.cget("state") == "disabled"
+    assert app.file_entry.instate(("disabled",))
     assert "Transcribing" in app.drop_hint.cget("text")
     assert app._drag_over(None) == "refuse_drop"
     assert drop(app, path) == "refuse_drop"
     assert app._input_files == ()
     app._set_running(False)
-    assert app.files_btn.cget("state") == "normal"
+    assert app.files_btn.instate(("!disabled",))
     app._closing = True
     try:
         assert app._drag_over(None) == "refuse_drop"
@@ -241,14 +282,14 @@ def test_cancellation_restores_drop_target(selection, tmp_path):
     selection._set_running(True)
     selection._handle_event(("cancelled",))
     assert not selection._running
-    assert selection.file_entry.cget("state") == "normal"
+    assert selection.file_entry.instate(("!disabled",))
     assert drop(selection, path) == "copy"
 
 
 def test_text_drag_is_not_accepted_by_native_dispatcher(selection):
     app = selection
     call = app.tk.call
-    target = app.preview._textbox._w
+    target = app.preview._w
     source = "parrotia-text-test"
     native_types = call("tkdnd::platform_specific_types", "DND_Text")
     try:
@@ -297,7 +338,7 @@ def test_dropped_batch_transcribes_every_file_and_writes_outputs(
     assert not app._running
     assert [Path(c.args[0]) for c in engine.transcribe.call_args_list] == files
     assert app._total_jobs == 2
-    assert "2/2 files transcribed" in app.status.cget("text")
+    assert "2/2 files transcribed" in app.status.get()
     for path in files:
         assert path.with_suffix(".txt").read_text(encoding="utf-8").strip()
     info.assert_called_once()
@@ -328,7 +369,7 @@ def test_native_library_failure_keeps_browse_available(selection, monkeypatch):
         app._setup_drop_target()
         assert not app._dnd_available
         assert "unavailable" in app.drop_hint.cget("text")
-        assert app.files_btn.cget("state") == "normal"
+        assert app.files_btn.instate(("!disabled",))
         assert app._drop_error == "missing tkdnd"
     finally:
         app._dnd_available = True

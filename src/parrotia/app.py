@@ -10,12 +10,12 @@ import sys
 import threading
 import traceback
 from pathlib import Path
+from tkinter import TclError, Text, filedialog, messagebox, ttk
 from typing import Optional
 
 import customtkinter as ctk
-from tkinter import TclError, filedialog, messagebox
-from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 from PIL import Image
+from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 
 from . import formats
 from ._inputs import collect_audio_files, resolve_inputs
@@ -45,11 +45,9 @@ ctk.set_default_color_theme("blue")
 # wings and a coral face. These few colours give the whole UI its personality.
 TEAL_DARK = "#0E7C7B"  # the sea behind the parrot
 GREEN = "#1FAE6B"  # parrot body  -> primary "go" actions
-GREEN_HI = "#17935A"
 GOLD = "#F4B740"  # golden belly -> the "IA" in the wordmark, highlights
-BLUE = "#2D7DD2"  # wing blue    -> secondary buttons / inputs
-CORAL = "#EF5B5B"  # parrot face  -> cancel / destructive
-CORAL_HI = "#D94848"
+BLUE = "#2D7DD2"  # wing blue
+CORAL = "#EF5B5B"  # parrot face  -> invalid drop / error
 
 # Tuple colours are (light-mode, dark-mode) so the theme adapts to the system.
 # Reverse-DNS application ID shared by the desktop entry, icon and AppStream
@@ -135,7 +133,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
     # ----------------------------------------------------------------- UI ---
     def _build_ui(self) -> None:
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(4, weight=1)
+        self.grid_rowconfigure(4, weight=1, minsize=120)
 
         self._build_hero()
 
@@ -158,32 +156,17 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         )
 
         self.input_var = ctk.StringVar()
-        self.file_entry = ctk.CTkEntry(
+        self.file_entry = ttk.Entry(
             file_frame,
+            name="input_path",
             textvariable=self.input_var,
-            height=38,
-            border_color=BLUE,
-            placeholder_text="Drop audio/video files or folders anywhere in this window…",
+            takefocus=True,
         )
         self.file_entry.grid(row=1, column=0, sticky="ew", padx=(14, 8), pady=(0, 14))
-        self.files_btn = ctk.CTkButton(
-            file_frame,
-            text="Files…",
-            width=84,
-            height=38,
-            fg_color=BLUE,
-            hover_color="#246CB8",
-            command=self._browse_input,
-        )
+        self.files_btn = self._action_button(file_frame, "Files…", self._browse_input)
         self.files_btn.grid(row=1, column=1, padx=(0, 6), pady=(0, 14))
-        self.folder_btn = ctk.CTkButton(
-            file_frame,
-            text="Folder…",
-            width=92,
-            height=38,
-            fg_color=BLUE,
-            hover_color="#246CB8",
-            command=self._browse_folder,
+        self.folder_btn = self._action_button(
+            file_frame, "Folder…", self._browse_folder
         )
         self.folder_btn.grid(row=1, column=2, padx=(0, 14), pady=(0, 14))
         self.input_var.trace_add("write", self._input_edited)
@@ -218,90 +201,83 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         defaults = {"txt", "md", "srt"}
         for i, fmt in enumerate(formats.WRITERS):
             var = ctk.BooleanVar(value=fmt in defaults)
-            ctk.CTkCheckBox(
-                formats_row,
-                text=fmt.upper(),
-                variable=var,
-                width=70,
-                fg_color=GREEN,
-                hover_color=GREEN_HI,
+            ttk.Checkbutton(
+                formats_row, text=fmt.upper(), variable=var, takefocus=True
             ).grid(row=0, column=i, padx=6, pady=4)
             self.format_vars[fmt] = var
 
         out_row = ctk.CTkFrame(output, fg_color="transparent")
         out_row.grid(row=2, column=0, sticky="ew", padx=8, pady=(4, 12))
         out_row.grid_columnconfigure(0, weight=1)
-        self.outdir_entry = ctk.CTkEntry(
-            out_row,
-            height=38,
-            border_color=BLUE,
-            placeholder_text="Output folder (defaults to source folder)",
+        ctk.CTkLabel(out_row, text="Output folder (optional)", text_color=MUTED).grid(
+            row=0, column=0, columnspan=2, sticky="w", padx=4
         )
-        self.outdir_entry.grid(row=0, column=0, sticky="ew", padx=(4, 8))
-        ctk.CTkButton(
-            out_row,
-            text="Choose…",
-            width=110,
-            height=38,
-            fg_color=BLUE,
-            hover_color="#246CB8",
-            command=self._browse_outdir,
-        ).grid(row=0, column=1, padx=(0, 4))
+        self.outdir_entry = ttk.Entry(out_row, name="output_folder", takefocus=True)
+        self.outdir_entry.grid(row=1, column=0, sticky="ew", padx=(4, 8))
+        self._action_button(out_row, "Choose output folder…", self._browse_outdir).grid(
+            row=1, column=1, padx=(0, 4)
+        )
 
         # --- Preview --------------------------------------------------------
         preview_card = self._card(row=4, weight_row=1)
         preview_card.grid_columnconfigure(0, weight=1)
-        preview_card.grid_rowconfigure(1, weight=1)
-        self._heading(preview_card, "Transcript", row=0)
-        self.preview = ctk.CTkTextbox(
+        preview_card.grid_rowconfigure(1, weight=1, minsize=60)
+        self._heading(preview_card, "Transcript", row=0, columnspan=2)
+        self.preview = Text(
             preview_card,
+            name="transcript",
             wrap="word",
-            fg_color=CARD_SOFT,
-            border_width=0,
+            takefocus=True,
+            height=6,
+            relief="flat",
+            highlightthickness=2,
+            highlightcolor=BLUE,
+            padx=6,
+            pady=4,
         )
-        self.preview.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 12))
-        self.preview.insert("1.0", "Your transcript will land right here…")
-        self.preview.configure(state="disabled")
+        scroll = ttk.Scrollbar(
+            preview_card, command=self.preview.yview, takefocus=False
+        )
+        self.preview.configure(yscrollcommand=scroll.set)
+        self.preview.grid(row=1, column=0, sticky="nsew", padx=(12, 0), pady=(0, 12))
+        scroll.grid(row=1, column=1, sticky="ns", padx=(0, 12), pady=(0, 12))
+        # Handle traversal before the Text class bindings consume Tab.
+        self.preview.bind(
+            "<<NextWindow>>", lambda event: self._leave_preview(forward=True)
+        )
+        self.preview.bind(
+            "<<PrevWindow>>", lambda event: self._leave_preview(forward=False)
+        )
+        if self.tk.call("tk", "windowingsystem") == "x11":
+            self.preview.bind(
+                "<ISO_Left_Tab>", lambda event: self._leave_preview(forward=False)
+            )
+        self._set_preview("Your transcript will land right here…")
 
-        # --- Action bar -----------------------------------------------------
+        # --- Actions --------------------------------------------------------
         bar = ctk.CTkFrame(self, fg_color="transparent")
+        self.transcribe_btn = self._action_button(
+            bar, "Transcribe", self._start_transcription
+        )
+        self.transcribe_btn.pack(side="left")
+        self.cancel_btn = self._action_button(bar, "Cancel", self._cancel_transcription)
+        self.cancel_btn.configure(state="disabled", takefocus=False)
+        self.cancel_btn.pack(side="right")
+
         bar.grid(row=5, column=0, sticky="ew", padx=16, pady=(0, 8))
-        bar.grid_columnconfigure(1, weight=1)
-
-        self.transcribe_btn = ctk.CTkButton(
-            bar,
-            # Older Linux Tk builds can crash on color emoji in button fonts.
-            text="Transcribe",
-            width=170,
-            height=44,
-            corner_radius=22,
-            font=ctk.CTkFont(size=15, weight="bold"),
-            fg_color=GREEN,
-            hover_color=GREEN_HI,
-            command=self._start_transcription,
-        )
-        self.transcribe_btn.grid(row=0, column=0, sticky="w")
-
-        self.cancel_btn = ctk.CTkButton(
-            bar,
-            text="Cancel",
-            width=110,
-            height=44,
-            corner_radius=22,
-            fg_color=CORAL,
-            hover_color=CORAL_HI,
-            command=self._cancel_transcription,
-            state="disabled",
-        )
-        self.cancel_btn.grid(row=0, column=2, sticky="e")
 
         # --- Progress / status ---------------------------------------------
         self.progress = ctk.CTkProgressBar(self, progress_color=GREEN, height=10)
         self.progress.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 4))
         self.progress.set(0.0)
 
-        self.status = ctk.CTkLabel(
-            self, text="Ready when you are.", anchor="w", text_color=MUTED
+        self._status_text = ctk.StringVar(value="Ready when you are.")
+        self.status = ttk.Entry(
+            self,
+            name="transcription_status",
+            textvariable=self._status_text,
+            state="readonly",
+            takefocus=True,
         )
         self.status.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 4))
 
@@ -313,17 +289,24 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             ("License and source", lambda: open_url(LICENSE_URL)),
             ("Third-party notices", self._show_notices),
         ):
-            ctk.CTkButton(
-                footer,
-                text=label,
-                width=0,
-                height=22,
-                fg_color="transparent",
-                hover_color=("gray85", "gray25"),
-                text_color=MUTED,
-                font=ctk.CTkFont(size=11, underline=True),
-                command=command,
-            ).pack(side="left", padx=(0, 4))
+            self._action_button(footer, label, command).pack(side="left", padx=(0, 4))
+
+    @staticmethod
+    def _action_button(parent, label, command) -> ttk.Button:
+        button = ttk.Button(parent, text=label, command=command, takefocus=True)
+
+        def activate(_event):
+            button.invoke()
+            return "break"
+
+        button.bind("<Return>", activate)
+        button.bind("<KP_Enter>", activate)
+        return button
+
+    def _leave_preview(self, *, forward: bool) -> str:
+        target = self.preview.tk_focusNext() if forward else self.preview.tk_focusPrev()
+        target.focus_set()
+        return "break"
 
     def _show_notices(self) -> None:
         notices = bundled_notices()
@@ -406,14 +389,14 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         ctk.CTkLabel(parent, text=label, anchor="w", text_color=MUTED).grid(
             row=row, column=col, sticky="w", padx=(14, 6), pady=10
         )
-        ctk.CTkOptionMenu(
+        ttk.Combobox(
             parent,
+            name=label.lower(),
             values=values,
-            variable=variable,
-            height=34,
-            fg_color=TEAL_DARK,
-            button_color=GREEN,
-            button_hover_color=GREEN_HI,
+            textvariable=variable,
+            state="readonly",
+            takefocus=True,
+            width=16,
         ).grid(row=row, column=col + 1, sticky="ew", padx=(0, 14), pady=10)
 
     # ------------------------------------------------------------ actions ---
@@ -748,14 +731,25 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
     # -------------------------------------------------------------- state ---
     def _set_running(self, running: bool) -> None:
         self._running = running
-        self.transcribe_btn.configure(state="disabled" if running else "normal")
-        self.cancel_btn.configure(state="normal" if running else "disabled")
+        focus = self.focus_get()
+        self.transcribe_btn.configure(
+            state="disabled" if running else "normal", takefocus=not running
+        )
+        self.cancel_btn.configure(
+            state="normal" if running else "disabled", takefocus=running
+        )
         for widget in (self.file_entry, self.files_btn, self.folder_btn):
-            widget.configure(state="disabled" if running else "normal")
+            widget.configure(
+                state="disabled" if running else "normal", takefocus=not running
+            )
+        if running and focus == self.transcribe_btn:
+            self.cancel_btn.focus_set()
+        elif not running and focus == self.cancel_btn:
+            self.transcribe_btn.focus_set()
         self._reset_drop_feedback()
 
     def _set_status(self, message: str) -> None:
-        self.status.configure(text=message.replace("📥 ", ""))
+        self._status_text.set(message.replace("📥 ", ""))
 
     def _set_preview(self, text: str) -> None:
         self.preview.configure(state="normal")
@@ -771,8 +765,8 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         if watcher is not None:
             watcher.stop()
         self._cancel_event.set()
-        self.transcribe_btn.configure(state="disabled")
-        self.cancel_btn.configure(state="disabled")
+        self.transcribe_btn.configure(state="disabled", takefocus=False)
+        self.cancel_btn.configure(state="disabled", takefocus=False)
         self.progress.stop()
         self._set_status("Closing — cancelling transcription…")
 

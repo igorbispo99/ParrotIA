@@ -82,7 +82,22 @@ def _parse_args(argv=None) -> argparse.Namespace:
         choices=_all_choices("models"),
         help="Models to compare in --benchmark mode (default: all).",
     )
+    parser.add_argument(
+        "--reference",
+        type=Path,
+        help="UTF-8 reference transcript for word error rate in benchmark mode.",
+    )
+    parser.add_argument(
+        "--measure-memory",
+        action="store_true",
+        help="Run each benchmark model in a fresh process and report peak RSS "
+        "on Linux and macOS.",
+    )
     args = parser.parse_args(argv)
+    if (args.reference is not None or args.measure_memory) and not args.benchmark:
+        parser.error("--reference and --measure-memory require --benchmark")
+    if args.measure_memory and sys.platform not in {"linux", "darwin"}:
+        parser.error("--measure-memory is available on Linux and macOS")
 
     # Each backend supports a subset of the combined choices above.
     try:
@@ -119,15 +134,26 @@ def _run_benchmark(args, audio: Path) -> int:
         )
 
     print(f"Benchmarking {total} model(s) on {audio.name}…")
-    runs = benchmark.benchmark_models(
-        str(audio),
-        list(models),
-        language=args.language,
-        device=args.device,
-        compute_type=args.compute,
-        progress_callback=progress,
-        backend=args.backend,
-    )
+    try:
+        reference = (
+            args.reference.read_text(encoding="utf-8-sig")
+            if args.reference is not None
+            else None
+        )
+        runs = benchmark.benchmark_models(
+            str(audio),
+            list(models),
+            language=args.language,
+            device=args.device,
+            compute_type=args.compute,
+            progress_callback=progress,
+            backend=args.backend,
+            reference=reference,
+            measure_memory=args.measure_memory,
+        )
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     print("\n")
     report = benchmark.format_report(runs)
     print(report)

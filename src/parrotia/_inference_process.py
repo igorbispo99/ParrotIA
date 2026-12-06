@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import multiprocessing
+import sys
 import threading
 import time
 from typing import Optional
@@ -10,7 +11,7 @@ from typing import Optional
 from .transcriber import Transcriber, TranscriptionCancelled
 
 
-def _worker_main(connection, cancelled, backend: str) -> None:
+def _worker_main(connection, cancelled, backend: str, measure_memory: bool) -> None:
     """Own all native models on one child thread, including their destruction."""
     engine = Transcriber(backend=backend)
     try:
@@ -28,7 +29,14 @@ def _worker_main(connection, cancelled, backend: str) -> None:
                         ("progress", fraction, message)
                     ),
                 )
-                connection.send(("result", result))
+                peak_rss = None
+                if measure_memory:
+                    import resource
+
+                    peak_rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+                    if sys.platform == "linux":
+                        peak_rss *= 1024  # Linux reports KiB, macOS reports bytes.
+                connection.send(("result", result, peak_rss))
             except TranscriptionCancelled:
                 connection.send(("cancelled",))
             except Exception as exc:
@@ -52,8 +60,12 @@ class ProcessTranscriber(Transcriber):
     isolated = True
     _SHUTDOWN_TIMEOUT = 1.5
 
-    def __init__(self, backend: Optional[str] = None) -> None:
+    def __init__(
+        self, backend: Optional[str] = None, *, measure_memory: bool = False
+    ) -> None:
         super().__init__(backend=backend)
+        self._measure_memory = measure_memory and sys.platform in {"linux", "darwin"}
+        self.peak_rss_bytes: Optional[int] = None
         self._context = multiprocessing.get_context("spawn")
         self._process = None
         self._connection = None
@@ -75,7 +87,7 @@ class ProcessTranscriber(Transcriber):
                 cancelled = self._context.Event()
                 process = self._context.Process(
                     target=_worker_main,
-                    args=(child, cancelled, self.backend),
+                    args=(child, cancelled, self.backend, self._measure_memory),
                     daemon=True,
                     name="ParrotIA inference",
                 )
@@ -136,6 +148,7 @@ class ProcessTranscriber(Transcriber):
                         finished = True
                         if cancelled.is_set():
                             raise TranscriptionCancelled()
+                        self.peak_rss_bytes = event[2]
                         return event[1]
             except (EOFError, OSError) as exc:
                 if self._closed or (cancel_event is not None and cancel_event.is_set()):
