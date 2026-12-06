@@ -1,18 +1,11 @@
-"""Tests for ``parrotia.app`` — GUI construction (no display required).
-
-These tests verify that the GUI class can be instantiated and that its key
-widgets and methods exist.  They do NOT require a visible display server —
-they use ``withdraw()`` immediately after creation and never enter mainloop.
-
-If Tkinter cannot initialise (e.g. headless CI without Xvfb), these tests
-are skipped automatically.
-"""
+"""Exercise GUI construction and keyboard navigation with a real Tk display."""
 
 from __future__ import annotations
 
-import threading
+import os
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -22,14 +15,20 @@ try:
     probe = subprocess.run(
         [sys.executable, "-c", "import tkinter as tk; r = tk.Tk(); r.destroy()"],
         capture_output=True,
+        text=True,
         timeout=20,
     )
-    _HAS_DISPLAY = probe.returncode == 0
-except (OSError, subprocess.TimeoutExpired):
-    _HAS_DISPLAY = False
+    display_error = (
+        None if probe.returncode == 0 else probe.stderr or str(probe.returncode)
+    )
+except (OSError, subprocess.TimeoutExpired) as exc:
+    display_error = str(exc)
+
+if display_error is not None and os.getenv("PARROTIA_REQUIRE_GUI_TESTS") == "1":
+    raise RuntimeError(f"Tk display required for GUI tests: {display_error}")
 
 pytestmark = pytest.mark.skipif(
-    not _HAS_DISPLAY,
+    display_error is not None,
     reason="No display available (headless CI without Xvfb)",
 )
 
@@ -39,12 +38,7 @@ def app():
     """Inspect one real app lifetime; Tk font caches outlive individual roots."""
     from parrotia.app import TranscriberApp
 
-    import tkinter as tk
-
-    try:
-        instance = TranscriberApp()
-    except tk.TclError as exc:  # display/Tk trouble only; real bugs must fail
-        pytest.skip(f"Cannot create GUI window: {exc}")
+    instance = TranscriberApp()
     instance.withdraw()  # keep it invisible
     yield instance
     instance.destroy()
@@ -96,3 +90,33 @@ class TestAppWidgets:
     def test_format_vars_exist(self, app):
         assert hasattr(app, "format_vars")
         assert len(app.format_vars) > 0
+
+    def test_preview_keyboard_focus_and_running_actions(self, app):
+        app.deiconify()
+        try:
+            app.update()
+            app.preview.focus_force()
+            app.update()
+            app.preview.event_generate("<Tab>")
+            app.update()
+            assert app.focus_get() == app.transcribe_btn
+            app.transcribe_btn.event_generate("<Tab>")
+            app.update()
+            assert app.focus_get() == app.status
+            app.transcribe_btn.focus_set()
+            app.update()
+            app._set_running(True)
+            assert app.focus_get() == app.cancel_btn
+            app._set_running(False)
+            back_tab = (
+                "<ISO_Left_Tab>"
+                if app.tk.call("tk", "windowingsystem") == "x11"
+                else "<Shift-Tab>"
+            )
+            app.transcribe_btn.event_generate(back_tab)
+            app.update()
+            assert app.focus_get() == app.preview
+            assert app.preview.cget("state") == "disabled"
+        finally:
+            app._set_running(False)
+            app.withdraw()

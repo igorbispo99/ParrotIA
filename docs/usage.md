@@ -23,6 +23,19 @@ Or use the platform launcher (runs from source; edit the `PYTHON` variable insid
 2. Choose a **model**, **language**, **device**, and **output formats**
 3. Click **Transcribe** — each file's outputs are saved next to it (or in a folder you choose) and previewed in the window; a batch reports overall progress and a per-file summary at the end
 
+Press **Tab** or **Shift+Tab** to move through the inputs, format choices,
+transcript, actions, and status field. Use **Enter** or **Space** to activate
+buttons, **Space** to toggle output formats, and the arrow keys to choose an
+option in a list. The transcript and status fields are read-only and support
+text selection and copying.
+
+To verify an installed build with a screen reader, use NVDA or JAWS on Windows,
+or Orca on a Linux desktop. With the mouse aside, choose a short recording,
+change a transcription option, select an output format, and start the job.
+Check that the screen reader identifies the focused controls, reads the status
+and finished transcript, and allows you to copy transcript text. Repeat with
+a longer file and use **Cancel** while processing to verify where focus returns.
+
 ## Command line
 
 ```bash
@@ -49,6 +62,8 @@ options:
   --benchmark           Time several models on the file and print a speed
                         comparison instead of transcribing
   --models              Models to compare in --benchmark mode (default: all)
+  --reference           UTF-8 transcript for scoring word error rate
+  --measure-memory      Report peak process memory (Linux and macOS)
 ```
 
 ## Benchmarking model speed
@@ -73,6 +88,27 @@ Fastest: base — 28.0x real-time (2.8s to decode 78.8s of audio)
 ```
 
 Omit `--models` to benchmark every available model. The report is also written to `<file>.benchmark.txt` and `<file>.benchmark.json` next to the source (or in `--outdir`). Each model is loaded fresh so download/warm-up time is reflected honestly; a model that fails to run is recorded and the rest continue.
+
+### Benchmarking long recordings
+
+Use a clean recording, a noisy recording, and a long recording with multiple
+speakers. Prepare a UTF-8 reference transcript for each file with the spoken
+words in order. Keep the model, device, and language settings fixed when you
+compare results across builds.
+
+```bash
+parrotia session.wav --benchmark --models large-v3-turbo --language en \
+  --reference session.txt --measure-memory --outdir benchmark-results
+```
+
+- **WER** counts word substitutions, insertions, and deletions divided by the
+  reference word count. It ignores case and punctuation and uses whitespace to
+  split words.
+- **Time issues** counts reversed, overlapping, and out-of-range segment
+  timestamps, with a 20 ms allowance for rounding at boundaries.
+- **Peak MiB** measures the inference process's peak resident memory on Linux
+  and macOS. It includes process startup, model loading, and decoding. The load
+  time in this mode includes starting the process.
 
 ## Windows Explorer action
 

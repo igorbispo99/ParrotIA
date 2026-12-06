@@ -91,6 +91,39 @@ class TestBenchmarkModels:
         with pytest.raises(FileNotFoundError):
             benchmark_models("/no/such/file.wav", ["tiny"])
 
+    @patch("parrotia.benchmark.ProcessTranscriber")
+    def test_quality_timestamps_and_memory_in_reports(self, MockTrans, silent_wav):
+        engine = MockTrans.return_value
+        engine.peak_rss_bytes = 32 * 2**20
+        engine.transcribe.return_value = TranscriptionResult(
+            source_name="silence.wav",
+            model="tiny",
+            language="en",
+            duration=120,
+            segments=[
+                Segment(0, 40, "FIRST, voice"),
+                Segment(39, 85, "second"),
+                Segment(100, 130, "speaker ending"),
+            ],
+        )
+        runs = benchmark_models(
+            str(silent_wav),
+            ["tiny"],
+            reference="First voice, another speaker.",
+            measure_memory=True,
+        )
+        assert runs[0].word_error_rate == pytest.approx(0.5)
+        assert runs[0].timestamp_issues == 2
+        assert runs[0].peak_rss_bytes == 32 * 2**20
+        assert "50.0%" in format_report(runs)
+        assert "32.0" in format_report(runs)
+        assert json.loads(to_json(runs))["runs"][0]["timestamp_issues"] == 2
+        engine.close.assert_called_once()
+
+    def test_rejects_empty_reference(self, silent_wav):
+        with pytest.raises(ValueError, match="at least one word"):
+            benchmark_models(str(silent_wav), ["tiny"], reference=" … ")
+
     @patch("parrotia.benchmark.Transcriber")
     def test_successful_run(self, MockTrans, silent_wav):
         fake_result = TranscriptionResult(
