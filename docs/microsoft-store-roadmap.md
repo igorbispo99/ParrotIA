@@ -2,11 +2,24 @@
 
 [Documentation](README.md) · [Distribution channels](distribution-channels.md) · [Code signing setup](code-signing.md)
 
-ParrotIA **1.5.3** is **published on the Microsoft Store** (certified and published
-on 23 November 2026): [https://apps.microsoft.com/detail/9NXSSCQKW2XR](https://apps.microsoft.com/detail/9NXSSCQKW2XR).
-The product name is reserved and the package is signed by Microsoft after
-certification. Submitted on 22 November 2026 with manual publication, so the app
-went live only when the maintainer clicked *Publish now*.
+ParrotIA **1.6.0** is **published on the Microsoft Store**:
+[ParrotIA](https://apps.microsoft.com/detail/9NXSSCQKW2XR). Version **1.6.1**
+was submitted on **7 December 2026** as Submission 3
+(`1152921505702619764`). Partner Center reports **In certification**, with
+pre-processing in progress and automatic publication after certification.
+The live package remains 1.6.0 until that process completes.
+
+The submitted production package is `ParrotIA-1.6.1-windows-x64.msix`,
+version `1.6.1.0`, SHA-256
+`944a2a79656fe19ce2636120aff9caa5b51e08be810cb9ecb0db5f68662f93e9`.
+It comes from the `windows-msix-store` artifact of the successful
+[1.6.1 release workflow](https://github.com/igorbispo99/ParrotIA/actions/runs/47718123510).
+Partner Center validated the package; release notes and certification testing
+instructions describe the control styling and display scaling fixes.
+Track the review in [Partner Center](https://partner.microsoft.com/en-us/dashboard/products/9NXSSCQKW2XR/overview).
+
+The first Store release, 1.5.3, was certified and published on 23 November
+2026 using manual publication. Microsoft signs the package after certification.
 
 Publishing as MSIX removes the need for a code signing certificate: after
 certification the Store re-signs the package with a Microsoft certificate.
