@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Prevent old AI-attributed history from being pushed back into the repository."""
+import re
+import subprocess
+import sys
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+
+def is_assistant(identity):
+    return bool(
+        re.search(rb"\b(?:codex|claude|openai|anthropic|copilot)\b", identity.partition(b"<")[0], re.I)
+        or re.search(rb"@(?:openai|anthropic)\.com\b", identity, re.I)
+    )
+
+
+def inspect_object(sha, kind):
+    raw = git("cat-file", kind, sha)
+    headers, message = raw.split(b"\n\n", 1)
+    for line in headers.splitlines():
+        if line.startswith((b"author ", b"committer ", b"tagger ")) and is_assistant(line.split(b" ", 1)[1]):
+            sys.exit(f"Push blocked: {sha} has an AI author, committer, or tagger.")
+    for line in message.splitlines():
+        if re.match(rb"\s*Co-authored-by\s*:", line, re.I) and is_assistant(line.split(b":", 1)[1]):
+            sys.exit(f"Push blocked: {sha} contains an AI co-author credit.")
+        if re.match(rb"\s*Claude-Session\s*:", line, re.I):
+            sys.exit(f"Push blocked: {sha} contains an assistant session trailer.")
+    return headers
+
+
+seen = set()
+for entry in sys.stdin:
+    local_ref, local_sha, remote_ref, remote_sha = entry.split()
+    if set(local_sha) == {"0"}:
+        continue
+    target = local_sha
+    while git("cat-file", "-t", target).strip() == b"tag":
+        headers = inspect_object(target, "tag")
+        target = next(line.split(b" ", 1)[1].decode() for line in headers.splitlines() if line.startswith(b"object "))
+    for sha in git("rev-list", target).decode().splitlines():
+        if sha not in seen:
+            inspect_object(sha, "commit")
+            seen.add(sha)
