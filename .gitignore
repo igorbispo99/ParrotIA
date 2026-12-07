@@ -266,3 +266,10 @@ CLAUDE.md
 !packaging/windows/native-components.json
 !packaging/windows/licenses/**/*.md
 !packaging/windows/store/listing.md
+
+# Shared attribution preferences for coding assistants
+!/AGENTS.md
+!/CLAUDE.md
+!/.claude/
+/.claude/*
+!/.claude/settings.json

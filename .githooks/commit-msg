@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Reject AI authorship and attribution in this local checkout."""
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def is_assistant(identity):
+    name = identity.partition("<")[0]
+    return bool(
+        re.search(r"\b(?:codex|claude|openai|anthropic|copilot)\b", name, re.I)
+        or re.search(r"@(?:openai|anthropic)\.com\b", identity, re.I)
+    )
+
+
+for role in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
+    result = subprocess.run(["git", "var", role], capture_output=True, text=True)
+    if result.returncode or is_assistant(result.stdout):
+        sys.exit("Commit blocked: configure the human owner's Git identity; AI authorship is disabled.")
+
+for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
+    if re.match(r"\s*Co-authored-by\s*:", line, re.I) and is_assistant(line.split(":", 1)[1]):
+        sys.exit("Commit blocked: remove the AI Co-authored-by trailer.")
+    if re.match(r"\s*Claude-Session\s*:", line, re.I):
+        sys.exit("Commit blocked: remove the assistant session trailer.")
