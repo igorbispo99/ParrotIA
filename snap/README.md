@@ -209,6 +209,26 @@ Ubuntu 26.04 UTM software-rendering fix and add GNOME grouping and system appear
 Ubuntu AMD64 and ARM64 users can install the stable Store-signed package with
 `sudo snap install parrotia` and launch it with `parrotia.gui`.
 
+Store update (6 December 2026):
+
+- **ARM64:** revision **10**, version **1.6.1**, released to `stable`,
+  `candidate` and `edge`. Original Snap SHA-256:
+  `9c3bba9593b4372f6535592cd32183d69aaba44bf21bf49d0c6b03015c513024`.
+  [Signed Store delivery and full release QA run 47720383114](https://github.com/igorbispo99/ParrotIA/actions/runs/47720383114)
+  passed.
+- **AMD64:** revision **11**, version **1.6.1**, released to `stable`,
+  `candidate` and `edge`. Original Snap SHA-256:
+  `9623d09e80ec23e77d4a6b973e01dd4bbd2faa406606c8a5db877ff6a67c164a`.
+  [Signed Store delivery and full release QA run 47720484708](https://github.com/igorbispo99/ParrotIA/actions/runs/47720484708)
+  passed.
+
+Both packages are the exact artifacts from tag `v1.6.1`, commit `50dbd39`,
+built and tested in [release run 47718123510](https://github.com/igorbispo99/ParrotIA/actions/runs/47718123510).
+They restore consistent controls across appearance modes while retaining
+keyboard navigation. Signed delivery checks verified the original artifact
+hashes, real GUI transcription, codecs, confinement and refresh/revert before
+promotion. Existing users can update with `sudo snap refresh parrotia`.
+
 Official references:
 - https://ubuntu.com/docs/snapcraft/9/how-to/publishing/publish-a-snap/
 - https://canonical.com/legal/terms-and-policies/snap-store-terms

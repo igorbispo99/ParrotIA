@@ -1,6 +1,6 @@
 # Maintainer: Igor Bispo <igor.rabbit99@gmail.com>
 pkgname=parrotia-bin
-pkgver=1.6.0
+pkgver=1.6.1
 pkgrel=1
 pkgdesc='Transcribe local audio and video files with Whisper'
 arch=('x86_64' 'aarch64')
@@ -16,8 +16,8 @@ options=('!strip' '!debug')
 _release="$url/releases/download/v$pkgver"
 source_x86_64=("$_release/parrotia_${pkgver}_amd64.deb")
 source_aarch64=("$_release/parrotia_${pkgver}_arm64.deb")
-sha256sums_x86_64=('6743723e73d55e2b74ec466dd48b3f7cbdc31b5eabfe3037e2a49abe4678362f')
-sha256sums_aarch64=('52bf9fac5df9ebee1ef1480152c7f9421131026ebd1da1af472549450e79db47')
+sha256sums_x86_64=('49db367f6e2f97c714fc0e178f5d4fcce838f6c1140d2c49e265aa6e5a7c5518')
+sha256sums_aarch64=('ae3125be8300710bb70131c591c051fddf79b42f27dab836ff4343f1d2171a37')
 
 package() {
   bsdtar -xf "$srcdir/data.tar.xz" -C "$pkgdir"

@@ -1,9 +1,9 @@
 cask "parrotia" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "1.6.0"
-  sha256 arm:   "c2a0bb45354e01da755f58b10f4d2d29602c61d91f489183e001f4b244a240ed",
-         intel: "e622ac620c35943d0619dc603c81cd3dd3625bac58a64de8326f027949825e52"
+  version "1.6.1"
+  sha256 arm:   "4d679be86bb59493f75c4b8a577a3b0923058fa8b91ac338970b3b013c861208",
+         intel: "9fe19b36f2570b163fb4beb8958953475b128afd3167ac05ed9c4273c0f299c2"
 
   url "https://github.com/igorbispo99/ParrotIA/releases/download/v#{version}/ParrotIA-#{version}-macos-#{arch}.dmg"
   name "ParrotIA"

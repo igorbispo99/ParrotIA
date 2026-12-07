@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: IgorBispo.ParrotIA
+PackageVersion: 1.6.1
+MinimumOSVersion: 10.0.17763.0
+InstallerType: inno
+Scope: user
+UpgradeBehavior: install
+ProductCode: '{3C24D663-19B6-4987-88D3-D8045741D871}_is1'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/igorbispo99/ParrotIA/releases/download/v1.6.1/ParrotIA-1.6.1-windows-x64-setup.exe
+  InstallerSha256: 60509226BF4822B92067E4F6AD7E888117D996330FE0CC3F2FB743482A24F05D
+ManifestType: installer
+ManifestVersion: 1.28.0
