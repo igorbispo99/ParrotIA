@@ -66,7 +66,7 @@ for batch jobs, Windows Explorer integration, CLI options, and benchmarking.
 
 ## Preview
 
-![ParrotIA desktop app](docs/screenshot.png)
+![ParrotIA desktop app showing drag-and-drop input, transcription settings, and the transcript preview](docs/screenshot.png)
 
 ## Documentation
 
