@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
 
+from .i18n import t
 from .transcriber import SUPPORTED_EXTENSIONS
 
 
@@ -29,16 +30,21 @@ def resolve_inputs(paths: Iterable[Path]) -> list[Path]:
         if path.is_dir():
             files = collect_audio_files(path)
             if not files:
-                raise ValueError(f"No supported audio/video files in: {path}")
+                raise ValueError(
+                    t("No supported audio/video files in: {path}", path=path)
+                )
         elif path.is_file():
             if path.suffix.lower() not in SUPPORTED_EXTENSIONS:
                 raise ValueError(
-                    f"Unsupported file: {path.name}. Choose audio or video."
+                    t(
+                        "Unsupported file: {name}. Choose audio or video.",
+                        name=path.name,
+                    )
                 )
             files = [path]
         else:
-            raise ValueError(f"File or folder not found: {path}")
+            raise ValueError(t("File or folder not found: {path}", path=path))
         jobs.update((file.resolve(), None) for file in files)
     if not jobs:
-        raise ValueError("Choose one or more audio/video files or a folder first.")
+        raise ValueError(t("Choose one or more audio/video files or a folder first."))
     return list(jobs)

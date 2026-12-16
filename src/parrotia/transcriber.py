@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
+from .i18n import t
+
 # On Windows with CUDA, multiple packages (CTranslate2, PyTorch/MKL, NVIDIA
 # wheels) can each ship their own copy of the Intel OpenMP runtime
 # (libiomp5md.dll).  Loading two copies causes a fatal C-level abort:
@@ -73,6 +75,7 @@ LANGUAGES: "dict[str, Optional[str]]" = {
     "Chinese": "zh",
     "Japanese": "ja",
     "Korean": "ko",
+    "Indonesian": "id",
 }
 
 DEVICES = ["auto", "cuda", "cpu"]
@@ -413,7 +416,7 @@ class Transcriber:
                 and device != "cpu"
                 and _is_cuda_error(exc)
             ):
-                report(0.0, "GPU unavailable — falling back to CPU…")
+                report(0.0, t("GPU unavailable — falling back to CPU…"))
                 self._model = None
                 self._model_key = None
                 return self._transcribe_once(
@@ -455,17 +458,28 @@ class Transcriber:
         downloading = not self.is_model_cached(model, FASTER_WHISPER)
         if downloading:
             size = MODEL_SIZES.get(model, "")
-            hint = f" ({size})" if size else ""
             report(
                 0.0,
-                f"📥 Downloading model '{model}'{hint} — first time setup, please wait…",
+                "📥 "
+                + (
+                    t(
+                        "Downloading model '{model}' ({size}) — first time setup, please wait…",
+                        model=model,
+                        size=size,
+                    )
+                    if size
+                    else t(
+                        "Downloading model '{model}' — first time setup, please wait…",
+                        model=model,
+                    )
+                ),
             )
         else:
-            report(0.0, f"Loading model '{model}'…")
+            report(0.0, t("Loading model '{model}'…", model=model))
         check_cancel()
         whisper = self._load_model(model, device, compute_type)
 
-        report(0.05, "Analyzing audio…")
+        report(0.05, t("Analyzing audio…"))
         check_cancel()
         segments_iter, info = whisper.transcribe(
             str(path),
@@ -478,10 +492,7 @@ class Transcriber:
         detected_language = getattr(info, "language", None) or (language or "unknown")
         language_probability = getattr(info, "language_probability", None)
 
-        report(
-            0.1,
-            f"Transcribing ({detected_language})…",
-        )
+        report(0.1, t("Transcribing ({language})…", language=detected_language))
 
         segments: List[Segment] = []
         # faster-whisper yields segments lazily as decoding proceeds; iterating
@@ -492,9 +503,9 @@ class Transcriber:
             if text:
                 segments.append(Segment(segment.start, segment.end, text))
             if duration > 0:
-                report(0.1 + 0.9 * (segment.end / duration), "Transcribing…")
+                report(0.1 + 0.9 * (segment.end / duration), t("Transcribing…"))
 
-        report(1.0, "Done.")
+        report(1.0, t("Done."))
         return TranscriptionResult(
             source_name=path.name,
             model=model,
@@ -553,7 +564,12 @@ class Transcriber:
             size = _whispercpp.MODEL_SIZES[model]
             report(
                 0.0,
-                f"📥 Downloading model '{model}' ({size}) — first time setup, please wait…",
+                "📥 "
+                + t(
+                    "Downloading model '{model}' ({size}) — first time setup, please wait…",
+                    model=model,
+                    size=size,
+                ),
             )
             last_percent = [-1]
 
@@ -562,19 +578,26 @@ class Transcriber:
                 if percent != last_percent[0]:  # throttle UI updates to 1% steps
                     last_percent[0] = percent
                     report(
-                        0.0, f"📥 Downloading model '{model}' — {percent}% of {size}…"
+                        0.0,
+                        "📥 "
+                        + t(
+                            "Downloading model '{model}' — {percent}% of {size}…",
+                            model=model,
+                            percent=percent,
+                            size=size,
+                        ),
                     )
 
             _whispercpp.ensure_downloaded(spec, on_download, check_cancel)
 
-        report(0.0, f"Loading model '{model}'…")
+        report(0.0, t("Loading model '{model}'…", model=model))
         check_cancel()
         try:
             whisper = self._load_whispercpp(model, beam_size, resolved_device)
         except RuntimeError:
             if device != "auto" or resolved_device != "metal":
                 raise
-            report(0.0, "Metal unavailable — falling back to CPU…")
+            report(0.0, t("Metal unavailable — falling back to CPU…"))
             whisper = self._load_whispercpp(model, beam_size, "cpu")
 
         vad_model: Optional[Path] = None
@@ -589,7 +612,7 @@ class Transcriber:
                 # VAD only skips silence; transcribe the whole file without it.
                 vad_model = None
 
-        report(0.05, "Analyzing audio…")
+        report(0.05, t("Analyzing audio…"))
         check_cancel()
         audio = _whispercpp.load_audio(str(path))
         duration = len(audio) / _whispercpp.SAMPLE_RATE
@@ -602,7 +625,7 @@ class Transcriber:
                 whisper, audio
             )
 
-        report(0.1, f"Transcribing ({detected_language})…")
+        report(0.1, t("Transcribing ({language})…", language=detected_language))
         check_cancel()
 
         segments: List[Segment] = []
@@ -612,7 +635,7 @@ class Transcriber:
             if text:
                 segments.append(Segment(start, end, text))
             if duration > 0:
-                report(0.1 + 0.9 * min(1.0, end / duration), "Transcribing…")
+                report(0.1 + 0.9 * min(1.0, end / duration), t("Transcribing…"))
 
         def should_abort() -> bool:
             try:
@@ -632,7 +655,7 @@ class Transcriber:
         )
         check_cancel()  # an aborted decode returns normally with partial output
 
-        report(1.0, "Done.")
+        report(1.0, t("Done."))
         return TranscriptionResult(
             source_name=path.name,
             model=model,
