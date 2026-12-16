@@ -181,13 +181,45 @@ HRESULT Launch(const std::vector<std::wstring>& paths) {
     return result;
 }
 
+// The menu text follows the user's Windows display language. PARROTIA_LANG
+// overrides it, as it does in the app itself.
+const wchar_t* TitleFor(const wchar_t* tag) {
+    std::wstring primary(tag);
+    primary = primary.substr(0, primary.find_first_of(L"-_.@"));
+    for (wchar_t& c : primary) c = static_cast<wchar_t>(towlower(c));
+    for (const LocalizedTitle& entry : kTitles) {
+        if (primary == entry.language) return entry.title;
+    }
+    return nullptr;
+}
+
+const wchar_t* CurrentTitle() {
+    wchar_t forced[32];
+    DWORD length = GetEnvironmentVariableW(L"PARROTIA_LANG", forced, ARRAYSIZE(forced));
+    if (length > 0 && length < ARRAYSIZE(forced)) {
+        const wchar_t* title = TitleFor(forced);
+        return title ? title : kTitle;
+    }
+    ULONG count = 0, size = 0;
+    if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &size) && size > 0) {
+        std::vector<wchar_t> names(size);
+        if (GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, names.data(), &size)) {
+            // Double-NUL-terminated list, most preferred language first.
+            for (const wchar_t* name = names.data(); *name; name += wcslen(name) + 1) {
+                if (const wchar_t* title = TitleFor(name)) return title;
+            }
+        }
+    }
+    return kTitle;
+}
+
 }  // namespace
 
 class __declspec(uuid(PARROTIA_SHELL_CLSID)) TranscribeCommand final
     : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IExplorerCommand, IObjectWithSite> {
 public:
     IFACEMETHODIMP GetTitle(IShellItemArray*, PWSTR* name) override {
-        return SHStrDupW(kTitle, name);
+        return SHStrDupW(CurrentTitle(), name);
     }
     IFACEMETHODIMP GetIcon(IShellItemArray*, PWSTR* icon) override {
         std::wstring location = Directory(ModulePath()) + L"\\" + kExecutable + L",0";

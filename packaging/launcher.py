@@ -22,7 +22,7 @@ def _smoke_test(report: Path, packaged: bool) -> None:
     from faster_whisper.audio import decode_audio
     from faster_whisper.vad import get_vad_model
 
-    from parrotia import __version__
+    from parrotia import __version__, i18n
     from parrotia.app import TranscriberApp
 
     stream = io.BytesIO()
@@ -34,6 +34,16 @@ def _smoke_test(report: Path, packaged: bool) -> None:
     stream.seek(0)
     samples = decode_audio(stream)
     get_vad_model()  # Loads the bundled Silero ONNX model and native runtime.
+    # Catalogs are imported dynamically, so confirm the bundle carries them all.
+    missing = [
+        code
+        for code in i18n.UI_LANGUAGES
+        if i18n.set_language(code) != code
+        or (code != "en" and i18n.t("Cancel") == "Cancel")
+    ]
+    i18n.set_language("en")
+    if missing:
+        raise RuntimeError(f"UI translations missing from the bundle: {missing}")
     app = TranscriberApp()
     app.withdraw()
     app.update()
@@ -55,6 +65,7 @@ def _smoke_test(report: Path, packaged: bool) -> None:
                 "customtkinter": customtkinter.__version__,
                 "tokenizers": tokenizers.__version__,
                 "tk": tkinter.TkVersion,
+                "ui_languages": list(i18n.UI_LANGUAGES),
             },
             indent=2,
         ),

@@ -25,6 +25,8 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape, quoteattr
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "packaging"))
+import l10n  # noqa: E402
 HERE = Path(__file__).resolve().parent
 IDENTITY_FILE = HERE / "msix" / "identity.json"
 TEMPLATE_FILE = HERE / "msix" / "AppxManifest.xml.in"
@@ -131,6 +133,7 @@ def render_manifest(identity: Identity, version: str, extensions: Iterable[str])
         alias=ALIAS,
         shell_dll=SHELL_DLL,
         shell_clsid=SHELL_CLSID,
+        resources=l10n.render_resources_xml(),
         file_types="\n".join(
             f"              <uap:FileType>{ext}</uap:FileType>" for ext in types
         ),
@@ -145,6 +148,8 @@ def render_shell_config(extensions: Iterable[str]) -> str:
         "#pragma once\n"
         f'#define PARROTIA_SHELL_CLSID "{SHELL_CLSID}"\n'
         f'static const wchar_t kTitle[] = L"{VERB_TITLE}";\n'
+        + l10n.render_shell_titles()
+        +
         f'static const wchar_t kExecutable[] = L"{EXECUTABLE}";\n'
         f'static const wchar_t kApplicationId[] = L"{APPLICATION_ID}";\n'
         f"static const wchar_t* const kSupportedExtensions[] = {{{types}}};\n"
@@ -343,6 +348,7 @@ def build_layout(
     (staging / "Assets").mkdir(parents=True)
     (staging / "AppxManifest.xml").write_text(manifest, encoding="utf-8")
     write_assets(staging / "Assets")
+    l10n.write_resw_tree(staging)
     make_resources(staging)
     shutil.copytree(bundle, layout)
     shutil.copytree(staging / "Assets", layout / "Assets")

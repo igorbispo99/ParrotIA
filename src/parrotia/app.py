@@ -17,6 +17,7 @@ from tkinter import filedialog, messagebox
 from PIL import Image
 
 from . import formats
+from .i18n import language_label, set_language, t
 from .resources import set_window_icon
 from .transcriber import (
     LANGUAGES,
@@ -52,7 +53,8 @@ CARD_SOFT = ("#F3FBFA", "#0E3233")
 INK = ("#0E3233", "#EAF6F4")
 MUTED = ("#5A7572", "#8FB7B5")
 
-# Banner-style feature badges: (label, colour).
+# Banner-style feature badges: (English label, colour). Labels are translated
+# when the UI is built, once the language is known.
 _BADGES = [
     ("Local processing", TEAL_DARK),
     ("Private audio", BLUE),
@@ -60,10 +62,29 @@ _BADGES = [
     ("Powered by Whisper", GREEN),
 ]
 
-_AUDIO_FILETYPES = [
-    ("Audio / Video", " ".join(f"*{ext}" for ext in SUPPORTED_EXTENSIONS)),
-    ("All files", "*.*"),
-]
+
+def _audio_filetypes() -> "list[tuple[str, str]]":
+    return [
+        (t("Audio / Video"), " ".join(f"*{ext}" for ext in SUPPORTED_EXTENSIONS)),
+        (t("All files"), "*.*"),
+    ]
+
+
+def _download_notice(model: str, size: str) -> str:
+    if size:
+        return t(
+            "Downloading model '{model}' ({size}) — first time setup, please wait…",
+            model=model,
+            size=size,
+        )
+    return t(
+        "Downloading model '{model}' — first time setup, please wait…", model=model
+    )
+
+
+def _fit(text: str, minimum: int) -> int:
+    """Button width that fits ``text`` — translations are often longer."""
+    return max(minimum, ctk.CTkFont().measure(text) + 36)
 
 
 class TranscriberApp(ctk.CTk):
@@ -72,7 +93,8 @@ class TranscriberApp(ctk.CTk):
         # desktops match the window to the installed launcher of the same ID.
         super().__init__(className=APP_ID)
 
-        self.title("ParrotIA — Local Audio & Video Transcriber")
+        set_language()  # follow the operating system's language
+        self.title(t("ParrotIA — Local Audio & Video Transcriber"))
         set_window_icon(self)
         self.geometry("860x820")
         self.minsize(740, 680)
@@ -103,19 +125,19 @@ class TranscriberApp(ctk.CTk):
         # --- Input selection (a single file, or a whole folder) -------------
         file_frame = self._card(row=1)
         file_frame.grid_columnconfigure(0, weight=1)
-        self._heading(file_frame, "Choose audio or video", row=0)
+        self._heading(file_frame, t("Choose audio or video"), row=0)
 
         self.file_entry = ctk.CTkEntry(
             file_frame,
             height=38,
             border_color=BLUE,
-            placeholder_text="Pick a file — or a whole folder to batch them all…",
+            placeholder_text=t("Pick a file — or a whole folder to batch them all…"),
         )
         self.file_entry.grid(row=1, column=0, sticky="ew", padx=(14, 8), pady=(0, 14))
         ctk.CTkButton(
             file_frame,
-            text="File…",
-            width=84,
+            text=t("File…"),
+            width=_fit(t("File…"), 84),
             height=38,
             fg_color=BLUE,
             hover_color="#246CB8",
@@ -123,8 +145,8 @@ class TranscriberApp(ctk.CTk):
         ).grid(row=1, column=1, padx=(0, 6), pady=(0, 14))
         ctk.CTkButton(
             file_frame,
-            text="Folder…",
-            width=92,
+            text=t("Folder…"),
+            width=_fit(t("Folder…"), 92),
             height=38,
             fg_color=BLUE,
             hover_color="#246CB8",
@@ -135,25 +157,29 @@ class TranscriberApp(ctk.CTk):
         options = self._card(row=2)
         for col in (1, 3):
             options.grid_columnconfigure(col, weight=1)
-        self._heading(options, "Options", row=0, columnspan=4)
+        self._heading(options, t("Options"), row=0, columnspan=4)
 
         opts = self._backend_opts
         self.model_var = ctk.StringVar(value=opts.default_model)
-        self.language_var = ctk.StringVar(value="Auto detect")
+        # Language names are shown in their own language; map labels back to codes.
+        self._language_codes = {language_label(c): c for c in LANGUAGES.values()}
+        self.language_var = ctk.StringVar(value=language_label(None))
         self.device_var = ctk.StringVar(value=opts.devices[0])
         self.compute_var = ctk.StringVar(value=opts.compute_types[0])
 
-        self._add_option(options, 1, 0, "Model", opts.models, self.model_var)
+        self._add_option(options, 1, 0, t("Model"), opts.models, self.model_var)
         self._add_option(
-            options, 1, 2, "Language", list(LANGUAGES.keys()), self.language_var
+            options, 1, 2, t("Language"), list(self._language_codes), self.language_var
         )
-        self._add_option(options, 2, 0, "Device", opts.devices, self.device_var)
-        self._add_option(options, 2, 2, "Compute", opts.compute_types, self.compute_var)
+        self._add_option(options, 2, 0, t("Device"), opts.devices, self.device_var)
+        self._add_option(
+            options, 2, 2, t("Compute"), opts.compute_types, self.compute_var
+        )
 
         # --- Output formats + folder ---------------------------------------
         output = self._card(row=3)
         output.grid_columnconfigure(0, weight=1)
-        self._heading(output, "Save as", row=0)
+        self._heading(output, t("Save as"), row=0)
 
         formats_row = ctk.CTkFrame(output, fg_color="transparent")
         formats_row.grid(row=1, column=0, sticky="w", padx=8)
@@ -178,13 +204,13 @@ class TranscriberApp(ctk.CTk):
             out_row,
             height=38,
             border_color=BLUE,
-            placeholder_text="Output folder (defaults to source folder)",
+            placeholder_text=t("Output folder (defaults to source folder)"),
         )
         self.outdir_entry.grid(row=0, column=0, sticky="ew", padx=(4, 8))
         ctk.CTkButton(
             out_row,
-            text="Choose…",
-            width=110,
+            text=t("Choose…"),
+            width=_fit(t("Choose…"), 110),
             height=38,
             fg_color=BLUE,
             hover_color="#246CB8",
@@ -195,7 +221,7 @@ class TranscriberApp(ctk.CTk):
         preview_card = self._card(row=4, weight_row=1)
         preview_card.grid_columnconfigure(0, weight=1)
         preview_card.grid_rowconfigure(1, weight=1)
-        self._heading(preview_card, "Transcript", row=0)
+        self._heading(preview_card, t("Transcript"), row=0)
         self.preview = ctk.CTkTextbox(
             preview_card,
             wrap="word",
@@ -203,7 +229,7 @@ class TranscriberApp(ctk.CTk):
             border_width=0,
         )
         self.preview.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 12))
-        self.preview.insert("1.0", "Your transcript will land right here…")
+        self.preview.insert("1.0", t("Your transcript will land right here…"))
         self.preview.configure(state="disabled")
 
         # --- Action bar -----------------------------------------------------
@@ -214,8 +240,8 @@ class TranscriberApp(ctk.CTk):
         self.transcribe_btn = ctk.CTkButton(
             bar,
             # Older Linux Tk builds can crash on color emoji in button fonts.
-            text="Transcribe",
-            width=170,
+            text=t("Transcribe"),
+            width=_fit(t("Transcribe"), 170),
             height=44,
             corner_radius=22,
             font=ctk.CTkFont(size=15, weight="bold"),
@@ -227,8 +253,8 @@ class TranscriberApp(ctk.CTk):
 
         self.cancel_btn = ctk.CTkButton(
             bar,
-            text="Cancel",
-            width=110,
+            text=t("Cancel"),
+            width=_fit(t("Cancel"), 110),
             height=44,
             corner_radius=22,
             fg_color=CORAL,
@@ -244,7 +270,7 @@ class TranscriberApp(ctk.CTk):
         self.progress.set(0.0)
 
         self.status = ctk.CTkLabel(
-            self, text="Ready when you are.", anchor="w", text_color=MUTED
+            self, text=t("Ready when you are."), anchor="w", text_color=MUTED
         )
         self.status.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 12))
 
@@ -279,7 +305,7 @@ class TranscriberApp(ctk.CTk):
 
         ctk.CTkLabel(
             hero,
-            text="Local Audio & Video Transcriber",
+            text=t("Local Audio & Video Transcriber"),
             text_color="#C9E9E6",
             font=ctk.CTkFont(size=13),
         ).grid(row=1, column=1, sticky="w", padx=(0, 16), pady=(0, 6))
@@ -289,7 +315,7 @@ class TranscriberApp(ctk.CTk):
         for i, (text, color) in enumerate(_BADGES):
             ctk.CTkLabel(
                 badges,
-                text=f"  {text}  ",
+                text=f"  {t(text)}  ",
                 height=26,
                 corner_radius=13,
                 fg_color=color,
@@ -331,13 +357,15 @@ class TranscriberApp(ctk.CTk):
     # ------------------------------------------------------------ actions ---
     def _browse_input(self) -> None:
         path = filedialog.askopenfilename(
-            title="Select audio or video", filetypes=_AUDIO_FILETYPES
+            title=t("Select audio or video"), filetypes=_audio_filetypes()
         )
         if path:
             self.set_input(path)
 
     def _browse_folder(self) -> None:
-        path = filedialog.askdirectory(title="Select a folder of audio/video files")
+        path = filedialog.askdirectory(
+            title=t("Select a folder of audio/video files")
+        )
         if path:
             self.set_input(path)
 
@@ -355,7 +383,7 @@ class TranscriberApp(ctk.CTk):
         )
 
     def _browse_outdir(self) -> None:
-        path = filedialog.askdirectory(title="Select output folder")
+        path = filedialog.askdirectory(title=t("Select output folder"))
         if path:
             self.outdir_entry.delete(0, "end")
             self.outdir_entry.insert(0, path)
@@ -367,7 +395,7 @@ class TranscriberApp(ctk.CTk):
         raw_path = self.file_entry.get().strip().strip('"')
         if not raw_path:
             messagebox.showwarning(
-                "No input", "Please choose an audio file or a folder first."
+                t("No input"), t("Please choose an audio file or a folder first.")
             )
             return
         path = Path(raw_path)
@@ -378,19 +406,26 @@ class TranscriberApp(ctk.CTk):
             jobs = self._collect_audio_files(path)
             if not jobs:
                 messagebox.showwarning(
-                    "No audio files",
-                    f"No supported audio/video files were found in:\n{raw_path}",
+                    t("No audio files"),
+                    t(
+                        "No supported audio/video files were found in:\n{path}",
+                        path=raw_path,
+                    ),
                 )
                 return
         elif path.is_file():
             jobs = [path]
         else:
-            messagebox.showerror("Not found", f"No such file or folder:\n{raw_path}")
+            messagebox.showerror(
+                t("Not found"), t("No such file or folder:\n{path}", path=raw_path)
+            )
             return
 
         selected_formats = [f for f, v in self.format_vars.items() if v.get()]
         if not selected_formats:
-            messagebox.showwarning("No format", "Select at least one output format.")
+            messagebox.showwarning(
+                t("No format"), t("Select at least one output format.")
+            )
             return
         outdir_raw = self.outdir_entry.get().strip().strip('"')
 
@@ -401,7 +436,7 @@ class TranscriberApp(ctk.CTk):
 
         params = dict(
             model=self.model_var.get(),
-            language=LANGUAGES[self.language_var.get()],
+            language=self._language_codes[self.language_var.get()],
             device=self.device_var.get(),
             compute_type=self.compute_var.get(),
         )
@@ -413,19 +448,15 @@ class TranscriberApp(ctk.CTk):
         if needs_download:
             self._downloading = True
             size = self._backend_opts.model_sizes.get(params["model"], "")
-            hint = f" ({size})" if size else ""
-            self._set_status(
-                f"Downloading model '{params['model']}'{hint}"
-                " — first time setup, please wait…"
-            )
+            self._set_status(_download_notice(params["model"], size))
             self.progress.configure(mode="indeterminate")
             self.progress.start()
         else:
             self._downloading = False
             self._set_status(
-                f"Starting… ({self._total_jobs} files)"
+                t("Starting… ({count} files)", count=self._total_jobs)
                 if self._total_jobs > 1
-                else "Starting…"
+                else t("Starting…")
             )
             self.progress.set(0.0)
         self._worker = threading.Thread(
@@ -437,7 +468,7 @@ class TranscriberApp(ctk.CTk):
 
     def _cancel_transcription(self) -> None:
         self._cancel_event.set()
-        self._set_status("Cancelling…")
+        self._set_status(t("Cancelling…"))
 
     # ------------------------------------------------------------- worker ---
     def _run_worker(
@@ -544,7 +575,7 @@ class TranscriberApp(ctk.CTk):
                 self.progress.configure(mode="determinate")
             self._set_running(False)
             self.progress.set(0.0)
-            self._set_status("Cancelled.")
+            self._set_status(t("Cancelled."))
         elif kind == "error":
             if self._downloading:
                 self._downloading = False
@@ -552,8 +583,8 @@ class TranscriberApp(ctk.CTk):
                 self.progress.configure(mode="determinate")
             self._set_running(False)
             self.progress.set(0.0)
-            self._set_status("Error.")
-            messagebox.showerror("Transcription failed", str(event[1]))
+            self._set_status(t("Error."))
+            messagebox.showerror(t("Transcription failed"), str(event[1]))
 
     def _on_file_done(self, source: Path, result: TranscriptionResult) -> None:
         # Show the just-finished transcript; in batch mode prefix a small header
@@ -570,25 +601,42 @@ class TranscriberApp(ctk.CTk):
         ok = total - len(errors)
 
         if total == 1 and not errors:
-            self._set_status("Done. Saved: " + ", ".join(p.name for p in written))
+            self._set_status(
+                t("Done. Saved: {files}", files=", ".join(p.name for p in written))
+            )
             messagebox.showinfo(
-                "Transcription complete",
-                "Saved files:\n" + "\n".join(str(p) for p in written),
+                t("Transcription complete"),
+                t("Saved files:\n{files}", files="\n".join(str(p) for p in written)),
             )
             return
 
         self._set_status(
-            f"Done — {ok}/{total} files transcribed"
-            + (f", {len(errors)} failed." if errors else ", all saved.")
+            t(
+                "Done — {ok}/{total} files transcribed, {failed} failed.",
+                ok=ok,
+                total=total,
+                failed=len(errors),
+            )
+            if errors
+            else t(
+                "Done — {ok}/{total} files transcribed, all saved.",
+                ok=ok,
+                total=total,
+            )
         )
         lines = [
-            f"Transcribed {ok} of {total} file(s); saved {len(written)} output file(s)."
+            t(
+                "Transcribed {ok} of {total} file(s); saved {saved} output file(s).",
+                ok=ok,
+                total=total,
+                saved=len(written),
+            )
         ]
         if errors:
             lines.append("")
-            lines.append("Failed:")
+            lines.append(t("Failed:"))
             lines.extend(f"  • {src.name}: {msg}" for src, msg in errors)
-        messagebox.showinfo("Batch complete", "\n".join(lines))
+        messagebox.showinfo(t("Batch complete"), "\n".join(lines))
 
     # -------------------------------------------------------------- state ---
     def _set_running(self, running: bool) -> None:

@@ -34,6 +34,17 @@ def _default_backend(monkeypatch):
     monkeypatch.setenv("PARROTIA_BACKEND", "faster-whisper")
 
 
+@pytest.fixture(autouse=True)
+def _english_ui(monkeypatch):
+    """Assert on English text regardless of the developer's system language."""
+    from parrotia import i18n
+
+    monkeypatch.setenv("PARROTIA_LANG", "en")
+    i18n.set_language("en")
+    yield
+    i18n.set_language("en")
+
+
 # ---------------------------------------------------------------------------
 # Reusable domain objects
 # ---------------------------------------------------------------------------

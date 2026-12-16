@@ -126,10 +126,20 @@ int wmain(int argc, wchar_t** argv) {
     std::wstring text = Touch(folder, L"notes.txt");
     std::wstring video = Touch(folder, L"Reunião final.MP4");
 
+    // The title follows PARROTIA_LANG (else the Windows display language).
+    for (const LocalizedTitle& entry : kTitles) {
+        SetEnvironmentVariableW(L"PARROTIA_LANG", entry.language);
+        PWSTR title = nullptr;
+        command->GetTitle(nullptr, &title);
+        Check(title && std::wstring(title) == entry.title, "localized title");
+        CoTaskMemFree(title);
+    }
+    SetEnvironmentVariableW(L"PARROTIA_LANG", L"xx");
     PWSTR title = nullptr;
     command->GetTitle(nullptr, &title);
-    Check(title && std::wstring(title) == kTitle, "title");
+    Check(title && std::wstring(title) == kTitle, "unsupported language falls back");
     CoTaskMemFree(title);
+    SetEnvironmentVariableW(L"PARROTIA_LANG", nullptr);
 
     PWSTR icon = nullptr;
     command->GetIcon(nullptr, &icon);

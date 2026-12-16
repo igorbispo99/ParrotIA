@@ -7,30 +7,163 @@
 
   <name>ParrotIA</name>
   <summary>Transcribe audio and video privately on your computer</summary>
+  <summary xml:lang="es">Transcribe audio y video de forma privada en tu computadora</summary>
+  <summary xml:lang="pt">Transcreva áudio e vídeo com privacidade no seu computador</summary>
+  <summary xml:lang="fr">Transcrivez vos audios et vidéos en toute confidentialité sur votre ordinateur</summary>
+  <summary xml:lang="de">Audio und Video privat auf deinem Computer transkribieren</summary>
+  <summary xml:lang="it">Trascrivi audio e video in privato sul tuo computer</summary>
+  <summary xml:lang="ru">Приватная транскрипция аудио и видео на вашем компьютере</summary>
+  <summary xml:lang="uk">Приватна транскрипція аудіо та відео на вашому комп’ютері</summary>
+  <summary xml:lang="pl">Transkrybuj audio i wideo prywatnie na swoim komputerze</summary>
+  <summary xml:lang="tr">Ses ve videoları bilgisayarınızda gizlilikle yazıya dökün</summary>
+  <summary xml:lang="zh">在您的电脑上私密地转录音频和视频</summary>
+  <summary xml:lang="ja">音声や動画をお使いのパソコン上で安全に文字起こし</summary>
+  <summary xml:lang="ko">내 컴퓨터에서 오디오와 비디오를 안전하게 받아쓰기</summary>
+  <summary xml:lang="hi">अपने कंप्यूटर पर ऑडियो और वीडियो को निजी तौर पर ट्रांसक्राइब करें</summary>
+  <summary xml:lang="id">Transkripsi audio dan video secara privat di komputer Anda</summary>
 
   <developer id="io.github.igorbispo99">
     <name>Igor Bispo</name>
   </developer>
 
   <description>
-    <p>
-      ParrotIA turns speech in audio and video files into text and subtitles
-      using OpenAI's Whisper speech recognition models. Transcription runs
-      entirely on your computer: your recordings are never uploaded.
-    </p>
+    <p>ParrotIA turns speech in audio and video files into text and subtitles using OpenAI's Whisper speech recognition models. Transcription runs entirely on your computer: your recordings are never uploaded.</p>
+    <p xml:lang="es">ParrotIA convierte el habla de archivos de audio y video en texto y subtítulos con los modelos de reconocimiento de voz Whisper de OpenAI. La transcripción se ejecuta por completo en tu computadora: tus grabaciones nunca se suben a ningún servidor.</p>
+    <p xml:lang="pt">O ParrotIA converte a fala de arquivos de áudio e vídeo em texto e legendas usando os modelos de reconhecimento de fala Whisper da OpenAI. A transcrição é executada inteiramente no seu computador: suas gravações nunca são enviadas.</p>
+    <p xml:lang="fr">ParrotIA convertit la parole des fichiers audio et vidéo en texte et en sous-titres grâce aux modèles de reconnaissance vocale Whisper d’OpenAI. La transcription s’exécute entièrement sur votre ordinateur : vos enregistrements ne sont jamais envoyés.</p>
+    <p xml:lang="de">ParrotIA wandelt Sprache in Audio- und Videodateien mit den Whisper-Spracherkennungsmodellen von OpenAI in Text und Untertitel um. Die Transkription läuft komplett auf deinem Computer: Deine Aufnahmen werden nie hochgeladen.</p>
+    <p xml:lang="it">ParrotIA trasforma il parlato dei file audio e video in testo e sottotitoli usando i modelli di riconoscimento vocale Whisper di OpenAI. La trascrizione avviene interamente sul tuo computer: le tue registrazioni non vengono mai caricate.</p>
+    <p xml:lang="ru">ParrotIA превращает речь в аудио- и видеофайлах в текст и субтитры с помощью моделей распознавания речи Whisper от OpenAI. Транскрипция выполняется полностью на вашем компьютере: записи никуда не отправляются.</p>
+    <p xml:lang="uk">ParrotIA перетворює мовлення в аудіо- та відеофайлах на текст і субтитри за допомогою моделей розпізнавання мовлення Whisper від OpenAI. Транскрипція виконується повністю на вашому комп’ютері: ваші записи нікуди не надсилаються.</p>
+    <p xml:lang="pl">ParrotIA zamienia mowę w plikach audio i wideo na tekst i napisy przy użyciu modeli rozpoznawania mowy Whisper od OpenAI. Transkrypcja odbywa się w całości na Twoim komputerze: nagrania nigdy nie są wysyłane.</p>
+    <p xml:lang="tr">ParrotIA, OpenAI'nin Whisper konuşma tanıma modellerini kullanarak ses ve video dosyalarındaki konuşmaları metne ve altyazıya dönüştürür. Yazıya dökme tamamen bilgisayarınızda gerçekleşir: kayıtlarınız asla yüklenmez.</p>
+    <p xml:lang="zh">ParrotIA 使用 OpenAI 的 Whisper 语音识别模型，将音频和视频文件中的语音转为文字和字幕。转录完全在您的电脑上运行：您的录音绝不会被上传。</p>
+    <p xml:lang="ja">ParrotIA は、OpenAI の Whisper 音声認識モデルを使って、音声・動画ファイル内の話し声をテキストや字幕に変換します。文字起こしはすべてお使いのパソコン上で実行され、録音データがアップロードされることはありません。</p>
+    <p xml:lang="ko">ParrotIA는 OpenAI의 Whisper 음성 인식 모델을 사용해 오디오 및 비디오 파일 속 음성을 텍스트와 자막으로 변환합니다. 받아쓰기는 전적으로 사용자의 컴퓨터에서 실행되며, 녹음 파일은 절대 업로드되지 않습니다.</p>
+    <p xml:lang="hi">ParrotIA, OpenAI के Whisper स्पीच रिकग्निशन मॉडल की मदद से ऑडियो और वीडियो फ़ाइलों की बोली को टेक्स्ट और उपशीर्षक में बदलता है। ट्रांसक्रिप्शन पूरी तरह आपके कंप्यूटर पर चलता है: आपकी रिकॉर्डिंग कभी अपलोड नहीं की जातीं।</p>
+    <p xml:lang="id">ParrotIA mengubah ucapan dalam file audio dan video menjadi teks dan subtitel menggunakan model pengenalan suara Whisper dari OpenAI. Transkripsi berjalan sepenuhnya di komputer Anda: rekaman Anda tidak pernah diunggah.</p>
     <p>Features:</p>
+    <p xml:lang="es">Características:</p>
+    <p xml:lang="pt">Recursos:</p>
+    <p xml:lang="fr">Fonctionnalités :</p>
+    <p xml:lang="de">Funktionen:</p>
+    <p xml:lang="it">Funzionalità:</p>
+    <p xml:lang="ru">Возможности:</p>
+    <p xml:lang="uk">Можливості:</p>
+    <p xml:lang="pl">Funkcje:</p>
+    <p xml:lang="tr">Özellikler:</p>
+    <p xml:lang="zh">功能：</p>
+    <p xml:lang="ja">主な機能：</p>
+    <p xml:lang="ko">주요 기능:</p>
+    <p xml:lang="hi">विशेषताएँ:</p>
+    <p xml:lang="id">Fitur:</p>
     <ul>
       <li>Transcribe single files or whole folders in one batch</li>
+      <li xml:lang="es">Transcribe archivos individuales o carpetas completas en un solo lote</li>
+      <li xml:lang="pt">Transcreva arquivos individuais ou pastas inteiras em um único lote</li>
+      <li xml:lang="fr">Transcrivez des fichiers isolés ou des dossiers entiers en un seul lot</li>
+      <li xml:lang="de">Einzelne Dateien oder ganze Ordner in einem Stapel transkribieren</li>
+      <li xml:lang="it">Trascrivi singoli file o intere cartelle in un unico batch</li>
+      <li xml:lang="ru">Транскрипция отдельных файлов или целых папок одним пакетом</li>
+      <li xml:lang="uk">Транскрипція окремих файлів або цілих тек одним пакетом</li>
+      <li xml:lang="pl">Transkrybuj pojedyncze pliki lub całe foldery w jednej partii</li>
+      <li xml:lang="tr">Tek dosyaları veya tüm klasörleri tek seferde yazıya dökün</li>
+      <li xml:lang="zh">可转录单个文件，或一次批量转录整个文件夹</li>
+      <li xml:lang="ja">ファイル単位でも、フォルダーごとの一括処理でも文字起こしできます</li>
+      <li xml:lang="ko">파일 하나 또는 폴더 전체를 한 번에 받아쓰기</li>
+      <li xml:lang="hi">एक ही बैच में अलग-अलग फ़ाइलें या पूरे फ़ोल्डर ट्रांसक्राइब करें</li>
+      <li xml:lang="id">Transkripsi satu file atau seluruh folder sekaligus</li>
       <li>Save as plain text, Markdown, SRT or WebVTT subtitles, or JSON</li>
+      <li xml:lang="es">Guarda como texto sin formato, Markdown, subtítulos SRT o WebVTT, o JSON</li>
+      <li xml:lang="pt">Salve como texto simples, Markdown, legendas SRT ou WebVTT, ou JSON</li>
+      <li xml:lang="fr">Enregistrez en texte brut, Markdown, sous-titres SRT ou WebVTT, ou JSON</li>
+      <li xml:lang="de">Als Nur-Text, Markdown, SRT- oder WebVTT-Untertitel oder JSON speichern</li>
+      <li xml:lang="it">Salva come testo semplice, Markdown, sottotitoli SRT o WebVTT, o JSON</li>
+      <li xml:lang="ru">Сохранение в виде простого текста, Markdown, субтитров SRT или WebVTT либо JSON</li>
+      <li xml:lang="uk">Збереження як простий текст, Markdown, субтитри SRT або WebVTT чи JSON</li>
+      <li xml:lang="pl">Zapisuj jako zwykły tekst, Markdown, napisy SRT lub WebVTT albo JSON</li>
+      <li xml:lang="tr">Düz metin, Markdown, SRT veya WebVTT altyazısı ya da JSON olarak kaydedin</li>
+      <li xml:lang="zh">可保存为纯文本、Markdown、SRT 或 WebVTT 字幕，或 JSON</li>
+      <li xml:lang="ja">テキスト、Markdown、SRT / WebVTT 字幕、JSON で保存できます</li>
+      <li xml:lang="ko">일반 텍스트, Markdown, SRT 또는 WebVTT 자막, JSON으로 저장</li>
+      <li xml:lang="hi">सादा टेक्स्ट, Markdown, SRT या WebVTT उपशीर्षक, या JSON के रूप में सहेजें</li>
+      <li xml:lang="id">Simpan sebagai teks biasa, Markdown, subtitel SRT atau WebVTT, atau JSON</li>
       <li>Automatic language detection, or choose from many languages</li>
+      <li xml:lang="es">Detección automática del idioma, o elige entre muchos idiomas</li>
+      <li xml:lang="pt">Detecção automática de idioma, ou escolha entre vários idiomas</li>
+      <li xml:lang="fr">Détection automatique de la langue, ou choix parmi de nombreuses langues</li>
+      <li xml:lang="de">Automatische Spracherkennung oder Auswahl aus vielen Sprachen</li>
+      <li xml:lang="it">Rilevamento automatico della lingua, oppure scegli tra molte lingue</li>
+      <li xml:lang="ru">Автоопределение языка или выбор из множества языков</li>
+      <li xml:lang="uk">Автовизначення мови або вибір із багатьох мов</li>
+      <li xml:lang="pl">Automatyczne wykrywanie języka lub wybór spośród wielu języków</li>
+      <li xml:lang="tr">Otomatik dil algılama veya birçok dil arasından seçim</li>
+      <li xml:lang="zh">自动检测语言，或从多种语言中选择</li>
+      <li xml:lang="ja">言語の自動検出、または多数の言語から選択できます</li>
+      <li xml:lang="ko">언어 자동 감지 또는 다양한 언어 중에서 선택</li>
+      <li xml:lang="hi">स्वचालित भाषा पहचान, या कई भाषाओं में से चुनें</li>
+      <li xml:lang="id">Deteksi bahasa otomatis, atau pilih dari banyak bahasa</li>
       <li>Several model sizes, from fast to most accurate</li>
+      <li xml:lang="es">Varios tamaños de modelo, del más rápido al más preciso</li>
+      <li xml:lang="pt">Vários tamanhos de modelo, do mais rápido ao mais preciso</li>
+      <li xml:lang="fr">Plusieurs tailles de modèle, du plus rapide au plus précis</li>
+      <li xml:lang="de">Mehrere Modellgrößen, von schnell bis besonders genau</li>
+      <li xml:lang="it">Diverse dimensioni di modello, dal più veloce al più accurato</li>
+      <li xml:lang="ru">Несколько размеров моделей — от быстрых до самых точных</li>
+      <li xml:lang="uk">Кілька розмірів моделей — від швидких до найточніших</li>
+      <li xml:lang="pl">Kilka rozmiarów modeli — od szybkich po najdokładniejsze</li>
+      <li xml:lang="tr">Hızlıdan en doğru olana kadar çeşitli model boyutları</li>
+      <li xml:lang="zh">多种模型规格，从快速到最精确</li>
+      <li xml:lang="ja">高速なものから最高精度まで、複数のモデルサイズ</li>
+      <li xml:lang="ko">빠른 모델부터 가장 정확한 모델까지 다양한 크기 제공</li>
+      <li xml:lang="hi">तेज़ से लेकर सबसे सटीक तक, कई मॉडल आकार</li>
+      <li xml:lang="id">Beberapa ukuran model, dari yang cepat hingga paling akurat</li>
       <li>Voice activity detection skips silence</li>
+      <li xml:lang="es">La detección de actividad de voz omite los silencios</li>
+      <li xml:lang="pt">A detecção de atividade de voz ignora os silêncios</li>
+      <li xml:lang="fr">La détection d’activité vocale ignore les silences</li>
+      <li xml:lang="de">Sprachaktivitätserkennung überspringt Stille</li>
+      <li xml:lang="it">Il rilevamento dell’attività vocale salta i silenzi</li>
+      <li xml:lang="ru">Определение речи пропускает тишину</li>
+      <li xml:lang="uk">Визначення мовлення пропускає тишу</li>
+      <li xml:lang="pl">Wykrywanie aktywności głosowej pomija ciszę</li>
+      <li xml:lang="tr">Ses etkinliği algılama sessiz bölümleri atlar</li>
+      <li xml:lang="zh">语音活动检测可跳过静音</li>
+      <li xml:lang="ja">音声区間検出により無音部分をスキップします</li>
+      <li xml:lang="ko">음성 활동 감지로 무음 구간 건너뛰기</li>
+      <li xml:lang="hi">वॉइस एक्टिविटी डिटेक्शन चुप्पी वाले हिस्सों को छोड़ देता है</li>
+      <li xml:lang="id">Deteksi aktivitas suara melewati bagian senyap</li>
       <li>Command-line tool for scripting and batch jobs</li>
+      <li xml:lang="es">Herramienta de línea de comandos para scripts y trabajos por lotes</li>
+      <li xml:lang="pt">Ferramenta de linha de comando para scripts e tarefas em lote</li>
+      <li xml:lang="fr">Outil en ligne de commande pour les scripts et les traitements par lots</li>
+      <li xml:lang="de">Befehlszeilentool für Skripte und Stapelaufträge</li>
+      <li xml:lang="it">Strumento da riga di comando per script e attività batch</li>
+      <li xml:lang="ru">Инструмент командной строки для скриптов и пакетных задач</li>
+      <li xml:lang="uk">Інструмент командного рядка для скриптів і пакетних завдань</li>
+      <li xml:lang="pl">Narzędzie wiersza poleceń do skryptów i zadań wsadowych</li>
+      <li xml:lang="tr">Betikler ve toplu işler için komut satırı aracı</li>
+      <li xml:lang="zh">命令行工具，适用于脚本和批处理任务</li>
+      <li xml:lang="ja">スクリプトやバッチ処理向けのコマンドラインツール</li>
+      <li xml:lang="ko">스크립트 및 일괄 작업을 위한 명령줄 도구</li>
+      <li xml:lang="hi">स्क्रिप्टिंग और बैच कार्यों के लिए कमांड-लाइन टूल</li>
+      <li xml:lang="id">Alat baris perintah untuk skrip dan pekerjaan massal</li>
     </ul>
-    <p>
-      Speech models are downloaded once, on first use, from Hugging Face and
-      stored in your user data folder. After that, ParrotIA works offline.
-    </p>
+    <p>Speech models are downloaded once, on first use, from Hugging Face and stored in your user data folder. After that, ParrotIA works offline.</p>
+    <p xml:lang="es">Los modelos de voz se descargan una sola vez, en el primer uso, desde Hugging Face y se guardan en tu carpeta de datos de usuario. Después, ParrotIA funciona sin conexión.</p>
+    <p xml:lang="pt">Os modelos de fala são baixados uma única vez, no primeiro uso, do Hugging Face e armazenados na sua pasta de dados do usuário. Depois disso, o ParrotIA funciona offline.</p>
+    <p xml:lang="fr">Les modèles vocaux sont téléchargés une seule fois, à la première utilisation, depuis Hugging Face et stockés dans votre dossier de données utilisateur. Ensuite, ParrotIA fonctionne hors ligne.</p>
+    <p xml:lang="de">Die Sprachmodelle werden einmalig bei der ersten Verwendung von Hugging Face heruntergeladen und in deinem Benutzerdatenordner gespeichert. Danach funktioniert ParrotIA offline.</p>
+    <p xml:lang="it">I modelli vocali vengono scaricati una sola volta, al primo utilizzo, da Hugging Face e salvati nella tua cartella dati utente. Dopodiché ParrotIA funziona offline.</p>
+    <p xml:lang="ru">Модели распознавания речи загружаются один раз, при первом использовании, с Hugging Face и хранятся в папке данных пользователя. После этого ParrotIA работает офлайн.</p>
+    <p xml:lang="uk">Моделі розпізнавання мовлення завантажуються один раз, під час першого використання, з Hugging Face і зберігаються в теці даних користувача. Після цього ParrotIA працює офлайн.</p>
+    <p xml:lang="pl">Modele mowy są pobierane jednorazowo, przy pierwszym użyciu, z Hugging Face i zapisywane w folderze danych użytkownika. Potem ParrotIA działa offline.</p>
+    <p xml:lang="tr">Konuşma modelleri ilk kullanımda bir kez Hugging Face üzerinden indirilir ve kullanıcı veri klasörünüzde saklanır. Sonrasında ParrotIA çevrimdışı çalışır.</p>
+    <p xml:lang="zh">语音模型在首次使用时从 Hugging Face 下载一次，并存储在您的用户数据文件夹中。之后 ParrotIA 即可离线工作。</p>
+    <p xml:lang="ja">音声モデルは初回使用時に Hugging Face から一度だけダウンロードされ、ユーザーデータフォルダーに保存されます。それ以降、ParrotIA はオフラインで動作します。</p>
+    <p xml:lang="ko">음성 모델은 처음 사용할 때 Hugging Face에서 한 번만 다운로드되어 사용자 데이터 폴더에 저장됩니다. 그 이후에는 ParrotIA가 오프라인으로 작동합니다.</p>
+    <p xml:lang="hi">स्पीच मॉडल पहले उपयोग पर एक बार Hugging Face से डाउनलोड होते हैं और आपके यूज़र डेटा फ़ोल्डर में सहेजे जाते हैं। इसके बाद ParrotIA ऑफ़लाइन काम करता है।</p>
+    <p xml:lang="id">Model ucapan diunduh sekali, saat pertama digunakan, dari Hugging Face dan disimpan di folder data pengguna Anda. Setelah itu, ParrotIA bekerja secara offline.</p>
   </description>
 
   <launchable type="desktop-id">io.github.igorbispo99.ParrotIA.desktop</launchable>
@@ -47,6 +180,20 @@
   <screenshots>
     <screenshot type="default">
       <caption>Choosing files, model and output formats</caption>
+      <caption xml:lang="es">Elección de archivos, modelo y formatos de salida</caption>
+      <caption xml:lang="pt">Escolha de arquivos, modelo e formatos de saída</caption>
+      <caption xml:lang="fr">Choix des fichiers, du modèle et des formats de sortie</caption>
+      <caption xml:lang="de">Dateien, Modell und Ausgabeformate auswählen</caption>
+      <caption xml:lang="it">Scelta di file, modello e formati di output</caption>
+      <caption xml:lang="ru">Выбор файлов, модели и форматов вывода</caption>
+      <caption xml:lang="uk">Вибір файлів, моделі та форматів виводу</caption>
+      <caption xml:lang="pl">Wybór plików, modelu i formatów wyjściowych</caption>
+      <caption xml:lang="tr">Dosyaları, modeli ve çıktı biçimlerini seçme</caption>
+      <caption xml:lang="zh">选择文件、模型和输出格式</caption>
+      <caption xml:lang="ja">ファイル、モデル、出力形式の選択</caption>
+      <caption xml:lang="ko">파일, 모델, 출력 형식 선택</caption>
+      <caption xml:lang="hi">फ़ाइलें, मॉडल और आउटपुट फ़ॉर्मैट चुनना</caption>
+      <caption xml:lang="id">Memilih file, model, dan format keluaran</caption>
       <image>https://raw.githubusercontent.com/igorbispo99/ParrotIA/v1.3.0/docs/screenshot.png</image>
     </screenshot>
   </screenshots>

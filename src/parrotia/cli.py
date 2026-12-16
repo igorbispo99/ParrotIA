@@ -21,6 +21,7 @@ except (AttributeError, ValueError):
     pass
 
 from . import benchmark, formats
+from .i18n import t
 from .transcriber import (
     BACKENDS,
     DEFAULT_MODEL,
@@ -39,13 +40,15 @@ def _all_choices(attribute: str) -> "list[str]":
 
 
 def _parse_args(argv=None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Local Whisper transcription.")
-    parser.add_argument("audio", help="Path to the audio/video file.")
+    parser = argparse.ArgumentParser(description=t("Local Whisper transcription."))
+    parser.add_argument("audio", help=t("Path to the audio/video file."))
     parser.add_argument(
         "--backend",
         default=None,
         choices=BACKENDS,
-        help="Inference engine (default: faster-whisper if installed, else whisper.cpp).",
+        help=t(
+            "Inference engine (default: faster-whisper if installed, else whisper.cpp)."
+        ),
     )
     parser.add_argument(
         "--model", default=DEFAULT_MODEL, choices=_all_choices("models")
@@ -53,7 +56,7 @@ def _parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--language",
         default=None,
-        help="Language code (e.g. en, pt). Omit to auto-detect.",
+        help=t("Language code (e.g. en, pt). Omit to auto-detect."),
     )
     parser.add_argument("--device", default="auto", choices=_all_choices("devices"))
     parser.add_argument(
@@ -64,23 +67,27 @@ def _parse_args(argv=None) -> argparse.Namespace:
         nargs="+",
         default=["txt"],
         choices=list(formats.WRITERS),
-        help="One or more output formats.",
+        help=t("One or more output formats."),
     )
     parser.add_argument(
-        "--outdir", default=None, help="Output folder (defaults to source folder)."
+        "--outdir",
+        default=None,
+        help=t("Output folder (defaults to source folder)."),
     )
     parser.add_argument(
         "--benchmark",
         action="store_true",
-        help="Time several models on the file and print a speed comparison "
-        "instead of transcribing.",
+        help=t(
+            "Time several models on the file and print a speed comparison "
+            "instead of transcribing."
+        ),
     )
     parser.add_argument(
         "--models",
         nargs="+",
         default=None,
         choices=_all_choices("models"),
-        help="Models to compare in --benchmark mode (default: all).",
+        help=t("Models to compare in --benchmark mode (default: all)."),
     )
     args = parser.parse_args(argv)
 
@@ -99,8 +106,14 @@ def _parse_args(argv=None) -> argparse.Namespace:
         unsupported = [v for v in values if v not in allowed]
         if unsupported:
             parser.error(
-                f"{flag} {' '.join(unsupported)} is not supported by the "
-                f"{options.name} backend (choose from: {', '.join(allowed)})"
+                t(
+                    "{flag} {values} is not supported by the {backend} backend "
+                    "(choose from: {choices})",
+                    flag=flag,
+                    values=" ".join(unsupported),
+                    backend=options.name,
+                    choices=", ".join(allowed),
+                )
             )
     return args
 
@@ -118,7 +131,7 @@ def _run_benchmark(args, audio: Path) -> int:
             flush=True,
         )
 
-    print(f"Benchmarking {total} model(s) on {audio.name}…")
+    print(t("Benchmarking {count} model(s) on {name}…", count=total, name=audio.name))
     runs = benchmark.benchmark_models(
         str(audio),
         list(models),
@@ -138,8 +151,8 @@ def _run_benchmark(args, audio: Path) -> int:
     json_path = outdir / f"{audio.stem}.benchmark.json"
     txt_path.write_text(report, encoding="utf-8")
     json_path.write_text(benchmark.to_json(runs, source=audio.name), encoding="utf-8")
-    print(f"saved {txt_path}")
-    print(f"saved {json_path}")
+    print(t("saved {path}", path=txt_path))
+    print(t("saved {path}", path=json_path))
     return 0
 
 
@@ -147,7 +160,7 @@ def main(argv=None) -> int:
     args = _parse_args(argv)
     audio = Path(args.audio)
     if not audio.is_file():
-        print(f"error: file not found: {audio}", file=sys.stderr)
+        print(t("error: file not found: {path}", path=audio), file=sys.stderr)
         return 1
 
     if args.benchmark:
@@ -173,7 +186,7 @@ def main(argv=None) -> int:
         extension, writer = formats.WRITERS[fmt]
         target = outdir / f"{audio.stem}{extension}"
         formats.write_output(target, writer(result))
-        print(f"saved {target}")
+        print(t("saved {path}", path=target))
     return 0
 
 

@@ -32,13 +32,16 @@ Compression=lzma2
 SolidCompression=yes
 ChangesAssociations=yes
 CloseApplications=yes
+; Follow the Windows display language; ask only when none matches.
+ShowLanguageDialog=auto
+LanguageDetectionMethod=uilanguage
 
-[Messages]
-WelcomeLabel2=Transcribe audio and video privately on your PC.%n%nSetup includes Python and all required libraries. No separate Python or FFmpeg installation is needed.%n%nModels download on first use and are cached for offline transcription.
+; [Languages], [Messages] and [CustomMessages] come from packaging/l10n.py.
+#include LanguagesFile
 
 [Tasks]
-Name: desktopicon; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"
-Name: explorer; Description: "Add &Transcribe on Parrot to audio/video right-click menus"; GroupDescription: "File Explorer:"
+Name: desktopicon; Description: "{cm:TaskDesktopIcon}"; GroupDescription: "{cm:TaskShortcutsGroup}"
+Name: explorer; Description: "{cm:TaskExplorer}"; GroupDescription: "{cm:TaskExplorerGroup}"
 
 [Files]
 Source: "..\..\dist\ParrotIA\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -51,4 +54,4 @@ Name: "{autodesktop}\ParrotIA"; Filename: "{app}\parrotia-gui.exe"; WorkingDir: 
 #include RegistryFile
 
 [Run]
-Filename: "{app}\parrotia-gui.exe"; Description: "Open ParrotIA"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\parrotia-gui.exe"; Description: "{cm:RunOpenApp}"; Flags: nowait postinstall skipifsilent

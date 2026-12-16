@@ -7,6 +7,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Multilingual UI with automatic language detection (Windows display language, `LANGUAGE`/`LANG` elsewhere; override with `PARROTIA_LANG`): English, Spanish, Portuguese, French, German, Italian, Russian, Ukrainian, Polish, Turkish, Chinese (Simplified), Japanese, Korean, Hindi and Indonesian. Covers the GUI, CLI, Explorer window, progress messages, desktop entries, AppStream metadata, the Inno Setup wizard, the MSIX package languages and the Explorer context-menu entry.
 - Microsoft Store packaging: `packaging/windows/build.py --msix` wraps the
   frozen bundle in an MSIX with Start/taskbar logos, an "Open with" entry and
   the "Transcribe on Parrot" Explorer verb for every supported media type.

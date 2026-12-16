@@ -4,10 +4,14 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, copy_metadata
 
 root = Path(SPECPATH).resolve().parent
+sys.path.insert(0, str(root / "src"))
+from parrotia.i18n import UI_LANGUAGES  # noqa: E402
 datas = [(str(root / "src/parrotia/assets"), "parrotia/assets")]
 binaries = []
 # Pillow loads its Tk bridge dynamically; its Linux finder is otherwise missed.
+# UI translations are imported by name at runtime, so list them explicitly.
 hiddenimports = ["PIL._tkinter_finder", "PIL._imagingtk"]
+hiddenimports += [f"parrotia.locales.{code}" for code in UI_LANGUAGES if code != "en"]
 for package in ("customtkinter", "faster_whisper", "ctranslate2", "av", "onnxruntime", "tokenizers"):
     package_data, package_binaries, package_imports = collect_all(package)
     datas += package_data
