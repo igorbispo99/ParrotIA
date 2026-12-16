@@ -119,4 +119,27 @@ PACKAGING_KEYS = (
     'Transcribe audio and video privately on your PC.%n%nSetup includes Python and all required libraries. No separate Python or FFmpeg installation is needed.%n%nModels download on first use and are cached for offline transcription.',
 )
 
-KEYS = UI_KEYS + PACKAGING_KEYS
+# Microsoft Store listing text (Partner Center), used by packaging/l10n.py.
+# Limits: short description 270 characters, each feature 200, 7 keywords.
+STORE_KEYS = (
+    'Transcribe audio and video privately on your PC. Whisper speech recognition runs locally: no account, no upload, no subscription. Export text, subtitles or JSON.',
+    'Speech models are downloaded once from Hugging Face the first time you use them (about 75 MB to 3 GB, depending on the model; the default model is about 1.6 GB). After that, ParrotIA transcribes offline.',
+    "ParrotIA turns recordings into text on your own computer. It uses OpenAI's Whisper speech recognition models through faster-whisper, so your audio never leaves your PC. There is no account, no cloud service and no usage limit.",
+    'Choose one file or a whole folder, pick a model and language, and ParrotIA writes the transcript beside each file or to a folder you choose. Save plain text, Markdown, SRT or WebVTT subtitles, or JSON with timestamps, in any combination.',
+    'In File Explorer, select one or more audio or video files, right-click and choose "Transcribe on Parrot" to transcribe them without opening the main window. On Windows 11 the command is right in the main context menu.',
+    'Models range from tiny (fastest) to large-v3 (most accurate), plus the fast large-v3-turbo and distil-large-v3. Whisper understands about 100 languages and can detect the language automatically. Transcription runs on the processor; larger models are slower on modest hardware.',
+    'ParrotIA is free and open-source software under the GNU Affero General Public License v3.0 or later.',
+    'Fully local speech recognition: audio and transcripts never leave your PC',
+    'No account, subscription or API key',
+    'Works offline after a one-time model download',
+    'Transcribe a single file or every audio and video file in a folder',
+    'Right-click "Transcribe on Parrot" in File Explorer, for one or many files',
+    'Export txt, Markdown, SRT, WebVTT and JSON with timestamps',
+    'Automatic language detection for about 100 languages',
+    'Choose speed or accuracy: tiny to large-v3, large-v3-turbo and distil-large-v3',
+    'Live progress with cancel; the window stays responsive',
+    'Free and open source (AGPL-3.0-or-later)',
+    'transcription, speech to text, whisper, subtitles, srt, offline, audio to text',
+)
+
+KEYS = UI_KEYS + PACKAGING_KEYS + STORE_KEYS

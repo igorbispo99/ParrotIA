@@ -144,3 +144,33 @@ class TestPackagingFiles:
         titles = _l10n().render_shell_titles()
         for code in i18n.UI_LANGUAGES:
             assert f'L"{code}"' in titles
+
+
+class TestStoreListings:
+    def test_english_matches_the_hand_written_listing(self):
+        l10n = _l10n()
+        doc = (ROOT / "docs/microsoft-store-listing.md").read_text(encoding="utf-8")
+        texts = l10n.store_texts("en")
+        assert texts["short"] in doc
+        for paragraph in texts["description"] + texts["features"]:
+            assert paragraph in doc
+        assert ", ".join(texts["keywords"]) == (
+            "transcription, speech to text, whisper, subtitles, srt, offline, audio to text"
+        )
+
+    @pytest.mark.parametrize("code", i18n.UI_LANGUAGES)
+    def test_limits(self, code):
+        l10n = _l10n()
+        texts = l10n.store_texts(code)
+        assert len(texts["short"]) <= l10n.SHORT_DESCRIPTION_LIMIT
+        assert all(len(f) <= l10n.FEATURE_LIMIT for f in texts["features"])
+        assert len(texts["keywords"]) == l10n.KEYWORD_LIMIT
+        assert "http" not in " ".join(texts["description"])  # links have own fields
+
+    def test_listing_files_are_up_to_date(self):
+        l10n = _l10n()
+        for code, tag in l10n.STORE_LANGUAGES.items():
+            path = l10n.STORE_DIR / f"{tag}.md"
+            assert path.read_text(encoding="utf-8") == l10n.render_store_listing(code), (
+                "run packaging/l10n.py"
+            )

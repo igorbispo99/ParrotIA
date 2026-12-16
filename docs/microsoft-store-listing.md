@@ -16,6 +16,8 @@ This file holds ready-to-paste values for each Partner Center field, written aga
 
 ## Store listing (English)
 
+Translated listings for every other language are in [store-listings/](store-listings/), one file per Partner Center language, generated from the app's translation catalogs by `python packaging/l10n.py` (the English text below is the source of truth for `en-us`). In Partner Center, add each language under Store listings, paste its fields, and reuse the English screenshots until localized ones exist. The package already declares all of these languages in its manifest.
+
 **Product name:** ParrotIA
 
 **Short description** (under 270 characters):
