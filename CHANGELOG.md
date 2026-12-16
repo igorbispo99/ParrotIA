@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-15
+
 ### Added
 - Multilingual UI with automatic language detection (Windows display language, macOS `AppleLanguages`, `LANGUAGE`/`LANG` elsewhere; override with `PARROTIA_LANG`): English, Spanish, Portuguese, French, German, Italian, Russian, Ukrainian, Polish, Turkish, Chinese (Simplified), Japanese, Korean, Hindi and Indonesian. It covers the GUI, CLI, Explorer window, progress messages, desktop entries, AppStream metadata, the Inno Setup wizard and the languages declared by the MSIX package.
 - Translated Microsoft Store listings in `packaging/windows/store/listings/`, generated from the same catalogs by `packaging/l10n.py`.
@@ -225,6 +227,7 @@ First packaged release.
   package-relative.
 - Launchers (`run.bat`, `run.sh`) updated to run the package from source.
 
+[1.7.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.0
 [1.6.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.1
 [1.6.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.0
 [1.4.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.4.1
