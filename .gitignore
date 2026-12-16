@@ -239,6 +239,7 @@ __marimo__/
 !README.md
 !CHANGELOG.md
 !docs/*.md
+!packaging/windows/store/listings/*.md
 
 # Claude
 CLAUDE.md
