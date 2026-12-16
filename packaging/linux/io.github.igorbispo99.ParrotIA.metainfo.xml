@@ -238,6 +238,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.7.0" date="2026-12-15">
+      <description>
+        <p>The interface now follows your system language: Spanish, Portuguese, French, German, Italian, Russian, Ukrainian, Polish, Turkish, Chinese, Japanese, Korean, Hindi and Indonesian.</p>
+      </description>
+    </release>
     <release version="1.6.0" date="2026-12-06">
       <description>
         <p>Drag and drop multiple audio/video files or folders into the window, with hover feedback and batch transcription. The file picker also supports multiple files.</p>
