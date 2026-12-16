@@ -21,8 +21,10 @@ from xml.sax.saxutils import escape, quoteattr
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "packaging"))
 
 from parrotia import __version__  # noqa: E402
+import l10n  # noqa: E402
 
 TEST_IDENTITY = ("IgorBispo.ParrotIA.Test", "CN=ParrotIA Test", "ParrotIA (test build)")
 APPLICATION_ID = "ParrotIA"
@@ -80,7 +82,7 @@ def render_manifest(name: str, publisher: str, display_name: str, version: str) 
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
   </Dependencies>
   <Resources>
-    <Resource Language="en-us" />
+{l10n.render_resources_xml()}
   </Resources>
   <Applications>
     <Application Id="{APPLICATION_ID}" Executable="{EXECUTABLE}" EntryPoint="Windows.FullTrustApplication">

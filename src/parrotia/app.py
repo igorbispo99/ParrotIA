@@ -18,6 +18,7 @@ from PIL import Image
 from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 
 from . import formats
+from .i18n import language_label, set_language, t
 from ._inputs import collect_audio_files, resolve_inputs
 from ._theme import (
     BLUE,
@@ -65,14 +66,29 @@ _BADGES = [
     ("Powered by Whisper", GREEN),
 ]
 
-_AUDIO_FILETYPES = [
-    ("Audio / Video", " ".join(f"*{ext}" for ext in SUPPORTED_EXTENSIONS)),
-    ("All files", "*.*"),
-]
+
+def _audio_filetypes() -> "list[tuple[str, str]]":
+    return [
+        (t("Audio / Video"), " ".join(f"*{ext}" for ext in SUPPORTED_EXTENSIONS)),
+        (t("All files"), "*.*"),
+    ]
+
+
+def _download_notice(model: str, size: str) -> str:
+    if size:
+        return t(
+            "Downloading model '{model}' ({size}) — first time setup, please wait…",
+            model=model,
+            size=size,
+        )
+    return t(
+        "Downloading model '{model}' — first time setup, please wait…", model=model
+    )
 
 
 class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
     def __init__(self) -> None:
+        set_language()  # follow the operating system's language
         initial_appearance = None
         if sys.platform == "linux":
             from ._desktop import linux_appearance
@@ -84,7 +100,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         window_class = APP_ID.capitalize() if sys.platform == "linux" else APP_ID
         super().__init__(className=window_class)
 
-        self.title("ParrotIA — Local Audio & Video Transcriber")
+        self.title(t("ParrotIA — Local Audio & Video Transcriber"))
         set_window_icon(self)
         self.geometry("860x820")
         self.minsize(740, 680)
@@ -153,7 +169,9 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         file_frame.grid_columnconfigure(0, weight=1)
         self.drop_hint = ctk.CTkLabel(
             file_frame,
-            text="Drag and drop audio/video files or folders anywhere in this window.",
+            text=t(
+                "Drag and drop audio/video files or folders anywhere in this window."
+            ),
             font=ctk.CTkFont(size=14, weight="bold"),
             text_color=INK,
             anchor="w",
@@ -173,10 +191,12 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             takefocus=True,
         )
         self.file_entry.grid(row=1, column=0, sticky="ew", padx=(14, 8), pady=(0, 14))
-        self.files_btn = self._action_button(file_frame, "Files…", self._browse_input)
+        self.files_btn = self._action_button(
+            file_frame, t("Files…"), self._browse_input
+        )
         self.files_btn.grid(row=1, column=1, padx=(0, 6), pady=(0, 14))
         self.folder_btn = self._action_button(
-            file_frame, "Folder…", self._browse_folder
+            file_frame, t("Folder…"), self._browse_folder
         )
         self.folder_btn.grid(row=1, column=2, padx=(0, 14), pady=(0, 14))
         self.input_var.trace_add("write", self._input_edited)
@@ -185,25 +205,39 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         options = self._card(row=2)
         for col in (1, 3):
             options.grid_columnconfigure(col, weight=1)
-        self._heading(options, "Options", row=0, columnspan=4)
+        self._heading(options, t("Options"), row=0, columnspan=4)
 
         opts = self._backend_opts
         self.model_var = ctk.StringVar(value=opts.default_model)
-        self.language_var = ctk.StringVar(value="Auto detect")
+        # Language names are shown in their own language; map labels to codes.
+        self._language_codes = {language_label(c): c for c in LANGUAGES.values()}
+        self.language_var = ctk.StringVar(value=language_label(None))
         self.device_var = ctk.StringVar(value=opts.devices[0])
         self.compute_var = ctk.StringVar(value=opts.compute_types[0])
 
-        self._add_option(options, 1, 0, "Model", opts.models, self.model_var)
         self._add_option(
-            options, 1, 2, "Language", list(LANGUAGES.keys()), self.language_var
+            options, 1, 0, t("Model"), opts.models, self.model_var, "model"
         )
-        self._add_option(options, 2, 0, "Device", opts.devices, self.device_var)
-        self._add_option(options, 2, 2, "Compute", opts.compute_types, self.compute_var)
+        self._add_option(
+            options,
+            1,
+            2,
+            t("Language"),
+            list(self._language_codes),
+            self.language_var,
+            "language",
+        )
+        self._add_option(
+            options, 2, 0, t("Device"), opts.devices, self.device_var, "device"
+        )
+        self._add_option(
+            options, 2, 2, t("Compute"), opts.compute_types, self.compute_var, "compute"
+        )
 
         # --- Output formats + folder ---------------------------------------
         output = self._card(row=3)
         output.grid_columnconfigure(0, weight=1)
-        self._heading(output, "Save as", row=0)
+        self._heading(output, t("Save as"), row=0)
 
         formats_row = ctk.CTkFrame(output, fg_color="transparent")
         formats_row.grid(row=1, column=0, sticky="w", padx=8)
@@ -220,21 +254,21 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         out_row.grid(row=2, column=0, sticky="ew", padx=8, pady=(4, 12))
         out_row.grid_columnconfigure(0, weight=1)
         ctk.CTkLabel(
-            out_row, text="Output folder (optional)", text_color=MUTED, height=22
+            out_row, text=t("Output folder (optional)"), text_color=MUTED, height=22
         ).grid(row=0, column=0, columnspan=2, sticky="w", padx=4)
         self.outdir_entry = ttk.Entry(
             out_row, name="output_folder", takefocus=True, font=self._control_theme.font
         )
         self.outdir_entry.grid(row=1, column=0, sticky="ew", padx=(4, 8))
-        self._action_button(out_row, "Choose output folder…", self._browse_outdir).grid(
-            row=1, column=1, padx=(0, 4)
-        )
+        self._action_button(
+            out_row, t("Choose output folder…"), self._browse_outdir
+        ).grid(row=1, column=1, padx=(0, 4))
 
         # --- Preview --------------------------------------------------------
         preview_card = self._card(row=4, weight_row=1)
         preview_card.grid_columnconfigure(0, weight=1)
         preview_card.grid_rowconfigure(1, weight=1, minsize=60)
-        self._heading(preview_card, "Transcript", row=0, columnspan=2)
+        self._heading(preview_card, t("Transcript"), row=0, columnspan=2)
         self.preview = Text(
             preview_card,
             name="transcript",
@@ -264,16 +298,16 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             self.preview.bind(
                 "<ISO_Left_Tab>", lambda event: self._leave_preview(forward=False)
             )
-        self._set_preview("Your transcript will land right here…")
+        self._set_preview(t("Your transcript will land right here…"))
 
         # --- Actions --------------------------------------------------------
         bar = ctk.CTkFrame(self, fg_color="transparent")
         self.transcribe_btn = self._action_button(
-            bar, "Transcribe", self._start_transcription, style="Primary.TButton"
+            bar, t("Transcribe"), self._start_transcription, style="Primary.TButton"
         )
         self.transcribe_btn.pack(side="left")
         self.cancel_btn = self._action_button(
-            bar, "Cancel", self._cancel_transcription, style="Cancel.TButton"
+            bar, t("Cancel"), self._cancel_transcription, style="Cancel.TButton"
         )
         self.cancel_btn.configure(state="disabled", takefocus=False)
         self.cancel_btn.pack(side="right")
@@ -285,7 +319,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self.progress.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 4))
         self.progress.set(0.0)
 
-        self._status_text = ctk.StringVar(value="Ready when you are.")
+        self._status_text = ctk.StringVar(value=t("Ready when you are."))
         self.status = ttk.Entry(
             self,
             name="transcription_status",
@@ -301,9 +335,9 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         footer = ctk.CTkFrame(self, fg_color="transparent")
         footer.grid(row=8, column=0, sticky="ew", padx=12, pady=(0, 8))
         for label, command in (
-            ("Privacy", lambda: open_url(PRIVACY_URL)),
-            ("License and source", lambda: open_url(LICENSE_URL)),
-            ("Third-party notices", self._show_notices),
+            (t("Privacy"), lambda: open_url(PRIVACY_URL)),
+            (t("License and source"), lambda: open_url(LICENSE_URL)),
+            (t("Third-party notices"), self._show_notices),
         ):
             self._action_button(footer, label, command, style="Link.TButton").pack(
                 side="left", padx=(0, 4)
@@ -334,9 +368,12 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             open_path(notices)
         else:
             messagebox.showinfo(
-                "Third-party notices",
-                "The installed app includes THIRD_PARTY_NOTICES.txt next to its "
-                f"executable. Source and license: {PROJECT_URL}",
+                t("Third-party notices"),
+                t(
+                    "The installed app includes THIRD_PARTY_NOTICES.txt next to its "
+                    "executable. Source and license: {url}",
+                    url=PROJECT_URL,
+                ),
             )
 
     # --- Reusable visual building blocks (parrot-themed) --------------------
@@ -370,7 +407,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
 
         ctk.CTkLabel(
             hero,
-            text="Local Audio & Video Transcriber",
+            text=t("Local Audio & Video Transcriber"),
             text_color="#C9E9E6",
             font=ctk.CTkFont(size=13),
         ).grid(row=1, column=1, sticky="w", padx=(0, 16), pady=(0, 6))
@@ -380,7 +417,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         for i, (text, color) in enumerate(_BADGES):
             ctk.CTkLabel(
                 badges,
-                text=f"  {text}  ",
+                text=f"  {t(text)}  ",
                 height=26,
                 corner_radius=13,
                 fg_color=color,
@@ -405,13 +442,13 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             row=row, column=0, columnspan=columnspan, sticky="w", padx=14, pady=(6, 2)
         )
 
-    def _add_option(self, parent, row, col, label, values, variable) -> None:
+    def _add_option(self, parent, row, col, label, values, variable, name) -> None:
         ctk.CTkLabel(parent, text=label, anchor="w", text_color=MUTED).grid(
             row=row, column=col, sticky="w", padx=(14, 6), pady=6
         )
         ttk.Combobox(
             parent,
-            name=label.lower(),
+            name=name,  # stable and ASCII: Tk widget names ignore the UI language
             font=self._control_theme.font,
             values=values,
             textvariable=variable,
@@ -443,18 +480,26 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self.input_card.configure(border_color=BLUE, fg_color=CARD_BG)
         color = INK
         if self._running:
-            text = "Transcribing — you can drop another selection when this batch finishes."
+            text = t(
+                "Transcribing — you can drop another selection when this batch finishes."
+            )
         elif self._input_error:
             text = self._input_error
             color = CORAL
             self.input_card.configure(border_color=CORAL)
         elif not self._dnd_available:
-            text = "Drag and drop unavailable. Choose files with Files… or Folder…."
+            text = t("Drag and drop unavailable. Choose files with Files… or Folder….")
         elif self._input_files:
             count = len(self._input_files)
-            text = f"{count} file{'s' if count != 1 else ''} ready. Click Transcribe to start."
+            text = (
+                t("1 file ready. Click Transcribe to start.")
+                if count == 1
+                else t("{count} files ready. Click Transcribe to start.", count=count)
+            )
         else:
-            text = "Drag and drop audio/video files or folders anywhere in this window."
+            text = t(
+                "Drag and drop audio/video files or folders anywhere in this window."
+            )
         self.drop_hint.configure(text=text, text_color=color)
 
     def _input_edited(self, *_args) -> None:
@@ -485,7 +530,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             return REFUSE_DROP
         self.input_card.configure(border_color=GREEN, fg_color=CARD_SOFT)
         self.drop_hint.configure(
-            text="Release to select audio/video files — then click Transcribe.",
+            text=t("Release to select audio/video files — then click Transcribe."),
             text_color=GREEN,
         )
         return COPY
@@ -502,20 +547,20 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             # preserves spaces, braces, Unicode and Windows path separators.
             paths = [Path(p) for p in self.tk.splitlist(event.data)]
         except TclError:
-            self._input_error = "Could not read dropped files."
+            self._input_error = t("Could not read dropped files.")
             self._reset_drop_feedback()
             return REFUSE_DROP
         return COPY if self._select_inputs(paths) else REFUSE_DROP
 
     def _browse_input(self) -> None:
         paths = filedialog.askopenfilenames(
-            title="Select audio or video", filetypes=_AUDIO_FILETYPES
+            title=t("Select audio or video"), filetypes=_audio_filetypes()
         )
         if paths:
             self._select_inputs([Path(p) for p in paths])
 
     def _browse_folder(self) -> None:
-        path = filedialog.askdirectory(title="Select a folder of audio/video files")
+        path = filedialog.askdirectory(title=t("Select a folder of audio/video files"))
         if path:
             # Keep a folder as a folder so its contents refresh at start time.
             self.input_var.set(path)
@@ -523,7 +568,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
     _collect_audio_files = staticmethod(collect_audio_files)
 
     def _browse_outdir(self) -> None:
-        path = filedialog.askdirectory(title="Select output folder")
+        path = filedialog.askdirectory(title=t("Select output folder"))
         if path:
             self.outdir_entry.delete(0, "end")
             self.outdir_entry.insert(0, path)
@@ -538,12 +583,14 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             inputs = self._input_files or ([Path(raw_path)] if raw_path else [])
             jobs = resolve_inputs(inputs)
         except (OSError, ValueError) as exc:
-            messagebox.showwarning("Invalid input", str(exc))
+            messagebox.showwarning(t("Invalid input"), str(exc))
             return
 
         selected_formats = [f for f, v in self.format_vars.items() if v.get()]
         if not selected_formats:
-            messagebox.showwarning("No format", "Select at least one output format.")
+            messagebox.showwarning(
+                t("No format"), t("Select at least one output format.")
+            )
             return
         outdir_raw = self.outdir_entry.get().strip().strip('"')
 
@@ -554,7 +601,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
 
         params = dict(
             model=self.model_var.get(),
-            language=LANGUAGES[self.language_var.get()],
+            language=self._language_codes[self.language_var.get()],
             device=self.device_var.get(),
             compute_type=self.compute_var.get(),
         )
@@ -566,19 +613,15 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         if needs_download:
             self._downloading = True
             size = self._backend_opts.model_sizes.get(params["model"], "")
-            hint = f" ({size})" if size else ""
-            self._set_status(
-                f"Downloading model '{params['model']}'{hint}"
-                " — first time setup, please wait…"
-            )
+            self._set_status(_download_notice(params["model"], size))
             self.progress.configure(mode="indeterminate")
             self.progress.start()
         else:
             self._downloading = False
             self._set_status(
-                f"Starting… ({self._total_jobs} files)"
+                t("Starting… ({count} files)", count=self._total_jobs)
                 if self._total_jobs > 1
-                else "Starting…"
+                else t("Starting…")
             )
             self.progress.set(0.0)
         self._worker = threading.Thread(
@@ -590,7 +633,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _cancel_transcription(self) -> None:
         self._cancel_event.set()
-        self._set_status("Cancelling…")
+        self._set_status(t("Cancelling…"))
 
     # ------------------------------------------------------------- worker ---
     def _run_worker(
@@ -703,7 +746,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
                 self.progress.configure(mode="determinate")
             self._set_running(False)
             self.progress.set(0.0)
-            self._set_status("Cancelled.")
+            self._set_status(t("Cancelled."))
         elif kind == "error":
             if self._downloading:
                 self._downloading = False
@@ -711,8 +754,8 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
                 self.progress.configure(mode="determinate")
             self._set_running(False)
             self.progress.set(0.0)
-            self._set_status("Error.")
-            messagebox.showerror("Transcription failed", str(event[1]))
+            self._set_status(t("Error."))
+            messagebox.showerror(t("Transcription failed"), str(event[1]))
 
     def _on_file_done(self, source: Path, result: TranscriptionResult) -> None:
         # Show the just-finished transcript; in batch mode prefix a small header
@@ -729,25 +772,42 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         ok = total - len(errors)
 
         if total == 1 and not errors:
-            self._set_status("Done. Saved: " + ", ".join(p.name for p in written))
+            self._set_status(
+                t("Done. Saved: {files}", files=", ".join(p.name for p in written))
+            )
             messagebox.showinfo(
-                "Transcription complete",
-                "Saved files:\n" + "\n".join(str(p) for p in written),
+                t("Transcription complete"),
+                t("Saved files:\n{files}", files="\n".join(str(p) for p in written)),
             )
             return
 
         self._set_status(
-            f"Done — {ok}/{total} files transcribed"
-            + (f", {len(errors)} failed." if errors else ", all saved.")
+            t(
+                "Done — {ok}/{total} files transcribed, {failed} failed.",
+                ok=ok,
+                total=total,
+                failed=len(errors),
+            )
+            if errors
+            else t(
+                "Done — {ok}/{total} files transcribed, all saved.",
+                ok=ok,
+                total=total,
+            )
         )
         lines = [
-            f"Transcribed {ok} of {total} file(s); saved {len(written)} output file(s)."
+            t(
+                "Transcribed {ok} of {total} file(s); saved {saved} output file(s).",
+                ok=ok,
+                total=total,
+                saved=len(written),
+            )
         ]
         if errors:
             lines.append("")
-            lines.append("Failed:")
+            lines.append(t("Failed:"))
             lines.extend(f"  • {src.name}: {msg}" for src, msg in errors)
-        messagebox.showinfo("Batch complete", "\n".join(lines))
+        messagebox.showinfo(t("Batch complete"), "\n".join(lines))
 
     # -------------------------------------------------------------- state ---
     def _set_running(self, running: bool) -> None:
@@ -789,7 +849,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self.transcribe_btn.configure(state="disabled", takefocus=False)
         self.cancel_btn.configure(state="disabled", takefocus=False)
         self.progress.stop()
-        self._set_status("Closing — cancelling transcription…")
+        self._set_status(t("Closing — cancelling transcription…"))
 
         def shutdown() -> None:
             try:

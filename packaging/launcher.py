@@ -18,7 +18,7 @@ def _smoke_test(report: Path) -> None:
     import av
     import customtkinter
 
-    from parrotia import __version__
+    from parrotia import __version__, i18n
     from parrotia._drop_check import check_drop_support
     from parrotia._ui_check import check_control_appearance
     from parrotia.app import TranscriberApp
@@ -87,6 +87,7 @@ def _smoke_test(report: Path) -> None:
                 "av": av.__version__,
                 "customtkinter": customtkinter.__version__,
                 "tk": tkinter.TkVersion,
+                "ui_languages": list(i18n.UI_LANGUAGES),
                 **details,
             },
             indent=2,

@@ -8,10 +8,13 @@ root = Path(SPECPATH).resolve().parents[1]
 import sys
 sys.path.insert(0, str(root / "src"))
 from parrotia import __version__
+from parrotia.i18n import UI_LANGUAGES
 
 datas = [(str(root / "src/parrotia/assets"), "parrotia/assets")]
 binaries = []
 hiddenimports = ["_pywhispercpp", "PIL._tkinter_finder", "PIL._imagingtk"]
+# UI translations are imported by name at runtime, so list them explicitly.
+hiddenimports += [f"parrotia.locales.{code}" for code in UI_LANGUAGES if code != "en"]
 # tkinterdnd2's registered hook bundles the matching native TkDnD/Tcl runtime.
 for package in ("customtkinter", "pywhispercpp", "av", "certifi"):
     package_data, package_binaries, package_imports = collect_all(package)
@@ -55,6 +58,7 @@ app = BUNDLE(
     version=__version__,
     info_plist={
         "CFBundleDisplayName": "ParrotIA",
+        "CFBundleLocalizations": list(UI_LANGUAGES),
         "CFBundleShortVersionString": __version__,
         "LSMinimumSystemVersion": "14.0",
         "NSHighResolutionCapable": True,

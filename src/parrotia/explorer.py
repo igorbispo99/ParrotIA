@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 from . import formats
+from .i18n import t
 from .transcriber import SUPPORTED_EXTENSIONS, Transcriber, TranscriptionCancelled
 
 
@@ -135,7 +136,7 @@ def _transcribe_files(
         source = Path(raw_path)
         try:
             if source.suffix.lower() not in SUPPORTED_EXTENSIONS:
-                raise ValueError("Unsupported audio/video extension")
+                raise ValueError(t("Unsupported audio/video extension"))
 
             def report(fraction: float, message: str, name=source.name) -> None:
                 events.put(("progress", name, fraction, message))
@@ -161,12 +162,14 @@ def _run_window(requests: ExplorerQueue) -> None:
     import customtkinter as ctk
 
     from .app import CORAL, GREEN, TEAL_DARK, WINDOW_BG
+    from .i18n import set_language
     from .resources import set_window_icon
 
     class ExplorerWindow(ctk.CTk):
         def __init__(self) -> None:
             super().__init__()
-            self.title("Transcribe on Parrot")
+            set_language()
+            self.title(t("Transcribe on Parrot"))
             self.geometry("660x460")
             self.minsize(540, 360)
             self.configure(fg_color=WINDOW_BG)
@@ -185,11 +188,15 @@ def _run_window(requests: ExplorerQueue) -> None:
             ).pack(anchor="w", padx=24, pady=(20, 4))
             ctk.CTkLabel(
                 self,
-                text="Transcripts save beside each source file.\n"
-                "First use downloads the model; later runs work offline.",
+                text=t(
+                    "Transcripts save beside each source file.\n"
+                    "First use downloads the model; later runs work offline."
+                ),
                 justify="left",
             ).pack(anchor="w", padx=24)
-            self.status = ctk.CTkLabel(self, text="Preparing your files…", anchor="w")
+            self.status = ctk.CTkLabel(
+                self, text=t("Preparing your files…"), anchor="w"
+            )
             self.status.pack(fill="x", padx=24, pady=(16, 4))
             self.progress = ctk.CTkProgressBar(self, progress_color=GREEN)
             self.progress.pack(fill="x", padx=24, pady=8)
@@ -198,7 +205,7 @@ def _run_window(requests: ExplorerQueue) -> None:
             self.log.pack(fill="both", expand=True, padx=24, pady=8)
             self.log.configure(state="disabled")
             self.button = ctk.CTkButton(
-                self, text="Cancel queue", fg_color=CORAL, command=self._cancel
+                self, text=t("Cancel queue"), fg_color=CORAL, command=self._cancel
             )
             self.button.pack(anchor="e", padx=24, pady=(4, 20))
             self.protocol("WM_DELETE_WINDOW", self._close)
@@ -214,12 +221,15 @@ def _run_window(requests: ExplorerQueue) -> None:
             with requests.gate:
                 requests.take()
                 self.cancel.set()
-            self.status.configure(text="Cancelling… (model loading may take a moment)")
+            self.status.configure(
+                text=t("Cancelling… (model loading may take a moment)")
+            )
 
         def _close(self) -> None:
             busy = self.worker is not None and self.worker.is_alive()
             if busy and not messagebox.askyesno(
-                "Cancel transcription?", "Cancel the remaining files and close?"
+                t("Cancel transcription?"),
+                t("Cancel the remaining files and close?"),
             ):
                 return
             self.closing = True
@@ -236,10 +246,12 @@ def _run_window(requests: ExplorerQueue) -> None:
                         self.progress.set(fraction)
                     elif event[0] == "saved":
                         self.saved += 1
-                        self._append(f"Saved: {event[1]}")
+                        self._append(t("Saved: {path}", path=event[1]))
                     elif event[0] == "failed":
                         self.failed += 1
-                        self._append(f"Failed: {event[1]}\n{event[2]}")
+                        self._append(
+                            t("Failed: {path}\n{error}", path=event[1], error=event[2])
+                        )
             except queue.Empty:
                 pass
 
@@ -255,7 +267,7 @@ def _run_window(requests: ExplorerQueue) -> None:
                 paths = requests.take()
                 if paths:
                     self.cancel.clear()
-                    self.button.configure(text="Cancel queue", fg_color=CORAL)
+                    self.button.configure(text=t("Cancel queue"), fg_color=CORAL)
                     self.button.configure(command=self._cancel)
                     self.worker = threading.Thread(
                         target=_transcribe_files,
@@ -264,12 +276,16 @@ def _run_window(requests: ExplorerQueue) -> None:
                     )
                     self.worker.start()
                 else:
-                    state = "Cancelled" if self.cancel.is_set() else "Done"
+                    summary = (
+                        "Cancelled · {saved} saved · {failed} failed"
+                        if self.cancel.is_set()
+                        else "Done · {saved} saved · {failed} failed"
+                    )
                     self.status.configure(
-                        text=f"{state} · {self.saved} saved · {self.failed} failed"
+                        text=t(summary, saved=self.saved, failed=self.failed)
                     )
                     self.button.configure(
-                        text="Close", fg_color=TEAL_DARK, command=self._close
+                        text=t("Close"), fg_color=TEAL_DARK, command=self._close
                     )
             self.after(250, self._poll)
 

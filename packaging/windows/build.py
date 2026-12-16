@@ -11,9 +11,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "packaging"))
 
 from parrotia import __version__  # noqa: E402
 from parrotia.transcriber import SUPPORTED_EXTENSIONS  # noqa: E402
+import l10n  # noqa: E402
 
 
 def registry_entries() -> str:
@@ -24,7 +26,7 @@ def registry_entries() -> str:
         lines.extend(
             [
                 prefix + 'ValueType: string; ValueName: ""; '
-                'ValueData: "Transcribe on Parrot"; Tasks: explorer; Flags: uninsdeletekey',
+                'ValueData: "{cm:ExplorerVerb}"; Tasks: explorer; Flags: uninsdeletekey',
                 prefix + 'ValueType: string; ValueName: "Icon"; '
                 r'ValueData: """{app}\parrotia-gui.exe"",0"; Tasks: explorer',
                 prefix + 'ValueType: string; ValueName: "MultiSelectModel"; '
@@ -125,6 +127,9 @@ def main() -> None:
     generated.mkdir(parents=True, exist_ok=True)
     registry = generated / "file-associations.iss"
     registry.write_text(registry_entries(), encoding="utf-8")
+    languages = generated / "languages.iss"
+    # Inno Setup reads includes as UTF-8 only with a BOM.
+    languages.write_text(l10n.render_inno_languages(), encoding="utf-8-sig")
     if args.installer_only:
         if not (ROOT / "dist/ParrotIA/parrotia-gui.exe").is_file():
             parser.error("--installer-only needs a bundle from --bundle-only first.")
@@ -155,6 +160,7 @@ def main() -> None:
                 compiler,
                 f"/DAppVersion={__version__}",
                 f"/DRegistryFile={registry}",
+                f"/DLanguagesFile={languages}",
                 str(ROOT / "packaging/windows/installer.iss"),
             ],
             cwd=ROOT,
