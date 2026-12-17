@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "packaging"))
 
 from parrotia import __version__  # noqa: E402
+import filetypes  # noqa: E402
 import l10n  # noqa: E402
 
 TEST_IDENTITY = ("IgorBispo.ParrotIA.Test", "CN=ParrotIA Test", "ParrotIA (test build)")
@@ -66,12 +67,17 @@ def render_manifest(name: str, publisher: str, display_name: str, version: str) 
     """Render AppxManifest.xml for a full-trust desktop app."""
     validate_identity(name, publisher, display_name)
     q = quoteattr
+    file_types = "\n".join(
+        f"              <uap:FileType>{extension}</uap:FileType>"
+        for extension in filetypes.MIME_TYPES
+    )
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap rescap">
+  IgnorableNamespaces="uap uap3 rescap">
   <Identity Name={q(name)} Publisher={q(publisher)} Version={q(msix_version(version))} ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>ParrotIA</DisplayName>
@@ -87,6 +93,16 @@ def render_manifest(name: str, publisher: str, display_name: str, version: str) 
   <Applications>
     <Application Id="{APPLICATION_ID}" Executable="{EXECUTABLE}" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="ParrotIA" Description={q(DESCRIPTION)} BackgroundColor="transparent" Square150x150Logo="Assets\\Square150x150Logo.png" Square44x44Logo="Assets\\Square44x44Logo.png" />
+      <Extensions>
+        <!-- "Open with": Player passes every selected file to one process. -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="media" MultiSelectModel="Player">
+            <uap:SupportedFileTypes>
+{file_types}
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
     </Application>
   </Applications>
   <Capabilities>

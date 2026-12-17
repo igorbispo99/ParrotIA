@@ -385,6 +385,38 @@ def test_drop_preserves_paths_and_replaces_selection(selection, tmp_path):
     assert app.file_entry.get() == str(files[1])
 
 
+def test_file_manager_selection_behaves_like_a_drop(selection, tmp_path):
+    app = selection
+    files = [tmp_path / name for name in ("áudio {one}.wav", "视频 & two.MP4")]
+    for path in files:
+        path.touch()
+    assert app.open_files([str(path) for path in files])
+    assert app._input_files == tuple(files)
+    assert "2 files ready" in app.drop_hint.cget("text")
+    # Starting without files, or while busy, must not disturb the selection.
+    assert not app.open_files([])
+    app._running = True
+    try:
+        assert not app.open_files([str(files[0])])
+    finally:
+        app._running = False
+    assert app._input_files == tuple(files)
+    assert not app.open_files([str(tmp_path / "missing.wav")])
+    assert drop_zone(app) == "Droperror.TFrame"
+
+
+def test_finder_open_event_selects_files(selection, tmp_path):
+    app = selection
+    path = tmp_path / "gravação 1.m4a"
+    path.touch()
+    if sys.platform == "darwin":
+        app.tk.call("::tk::mac::OpenDocument", str(path))
+        app._handle_event(app._events.get_nowait())
+    else:
+        app._handle_event(("open", (str(path),)))
+    assert app._input_files == (path,)
+
+
 def test_invalid_drop_preserves_selection_and_reports_error(selection, tmp_path):
     app = selection
     valid = tmp_path / "valid.wav"

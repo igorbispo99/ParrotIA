@@ -39,6 +39,7 @@ from ._theme import (
     calm_polling,
 )
 from .resources import (
+    APP_ID,
     LICENSE_URL,
     PRIVACY_URL,
     PROJECT_URL,
@@ -59,10 +60,6 @@ from .transcriber import (
 ctk.set_appearance_mode("System")
 ctk.set_default_color_theme("blue")
 calm_polling()
-
-# Reverse-DNS application ID shared by the desktop entry, icon and AppStream
-# metadata (packaging/linux/io.github.igorbispo99.ParrotIA.*).
-APP_ID = "io.github.igorbispo99.ParrotIA"
 
 
 def _audio_filetypes() -> "list[tuple[str, str]]":
@@ -87,6 +84,7 @@ def _download_notice(model: str, size: str) -> str:
 class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
     def __init__(self) -> None:
         set_language()  # follow the operating system's language
+        self._events: "queue.Queue[tuple]" = queue.Queue()
         initial_appearance = None
         if sys.platform == "linux":
             from ._desktop import linux_appearance
@@ -97,6 +95,13 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         # StartupWMClass across Tk versions. Keep the canonical ID elsewhere.
         window_class = APP_ID.capitalize() if sys.platform == "linux" else APP_ID
         super().__init__(className=window_class)
+        if sys.platform == "darwin":
+            # Finder's "Open With" sends files as an event, also at launch. Queue
+            # them from the start; they are handled once the window is built.
+            self.createcommand(
+                "::tk::mac::OpenDocument",
+                lambda *paths: self._events.put(("open", paths)),
+            )
         apply_desktop_scale(self)
 
         self.title(t("ParrotIA — Local Audio & Video Transcriber"))
@@ -116,7 +121,6 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         self._backend_opts = backend_options(self._transcriber.backend)
         self._worker: Optional[threading.Thread] = None
         self._cancel_event = threading.Event()
-        self._events: "queue.Queue[tuple]" = queue.Queue()
         self._result: Optional[TranscriptionResult] = None
         self._total_jobs = 0
         self._downloading = False
@@ -613,6 +617,12 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         self._reset_drop_feedback()
         return True
 
+    def open_files(self, paths) -> bool:
+        """Select files passed by a file manager, exactly as if dropped here."""
+        if self._closing or self._running or not paths:
+            return False
+        return self._select_inputs([Path(p) for p in paths])
+
     def _drag_over(self, _event) -> str:
         if self._closing or self._running:
             return REFUSE_DROP
@@ -819,6 +829,8 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         kind = event[0]
         if kind == "appearance":
             ctk.set_appearance_mode(event[1])
+        elif kind == "open":
+            self.open_files(event[1])
         elif kind == "progress":
             _, fraction, message = event
             if self._downloading and fraction > 0:
@@ -975,8 +987,15 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         super().destroy()
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    """Open the window, selecting any files passed on the command line.
+
+    File managers start the app this way on Linux and in the Microsoft Store
+    edition. macOS sends an event instead (see ``TranscriberApp.__init__``).
+    """
+    args = sys.argv[1:] if argv is None else argv
     app = TranscriberApp()
+    app.open_files([arg for arg in args if not arg.startswith("-")])
     app.mainloop()
 
 

@@ -20,7 +20,7 @@ requires a model download; subsequent transcription can run offline.
 | Install the Python package or run from source | [Python installation](installation.md#python-installation) |
 | Use the desktop app or process a whole folder | [GUI](usage.md#gui) |
 | Transcribe from the command line | [Command line](usage.md#command-line) |
-| Right-click files in Windows Explorer | [Explorer action](usage.md#windows-explorer-action) |
+| Right-click files in a file manager | [Right-click menu](usage.md#right-click-menu) |
 | Compare transcription speed | [Benchmarking](usage.md#benchmarking-model-speed) |
 | Check supported input and export formats | [Usage](usage.md#export-formats) |
 | Select a model, use Metal/CUDA, or work offline | [Models and acceleration](models.md) |

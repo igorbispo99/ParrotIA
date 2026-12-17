@@ -32,7 +32,7 @@ menu shortcut and offers a desktop shortcut and Explorer integration, both
 enabled by default. Launch **ParrotIA** from either shortcut.
 
 The installer offers **Transcribe on Parrot** in Explorer’s right-click menu.
-See the [Explorer guide](usage.md#windows-explorer-action) for queue behavior,
+See the [Explorer guide](usage.md#right-click-menu) for queue behavior,
 safe output naming, and Windows 11 menu details.
 
 The installer bundles the CPU inference runtime and all audio codecs required by
@@ -85,7 +85,8 @@ sudo dnf install ./parrotia-1.5.2-1.aarch64.rpm
 Open **ParrotIA** from the applications menu, or run `parrotia-gui`. Both packages
 include Python, the inference engine, audio codecs, and a parrot icon. Models
 download on first use. Use the GUI to select files/folders and output formats;
-the Explorer right-click action is specific to Windows.
+or right-click a recording and choose **Open With → ParrotIA**. KDE's Dolphin also
+offers **Transcribe on Parrot**. See the [right-click menu](usage.md#right-click-menu).
 
 Remove the app with `sudo apt remove parrotia` or `sudo dnf remove parrotia`.
 Transcripts and the model cache in your home folder are preserved.

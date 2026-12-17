@@ -1,8 +1,9 @@
-"""Windows Explorer's one-click transcription queue.
+"""One-click transcription queue for the file manager's right-click menu.
 
-Explorer launches a legacy verb once per selected file. Requests are published
-atomically and one process owns the queue, so a selection shares one model and
-one progress window. No shell commands are constructed from filenames.
+Used by Windows Explorer and KDE's Dolphin. Explorer launches a legacy verb once
+per selected file. Requests are published atomically and one process owns the
+queue, so a selection shares one model and one progress window. No shell commands
+are constructed from filenames.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import argparse
 import json
 import os
 import queue
+import sys
 import threading
 import time
 import uuid
@@ -21,16 +23,39 @@ from .i18n import t
 from .transcriber import SUPPORTED_EXTENSIONS, Transcriber, TranscriptionCancelled
 
 
+def _try_lock(handle) -> None:
+    """Lock an open file exclusively, or raise OSError if it is already locked."""
+    if os.name == "nt":
+        import msvcrt
+
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock(handle) -> None:
+    if os.name == "nt":
+        import msvcrt
+
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(handle, fcntl.LOCK_UN)
+
+
 class _FileLock:
-    """A Windows byte-range lock, automatically released if a process dies."""
+    """An exclusive file lock, automatically released if a process dies."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self._handle = None
 
     def acquire(self, *, wait: bool = False) -> bool:
-        import msvcrt
-
         handle = self.path.open("a+b")
         handle.seek(0, os.SEEK_END)
         if handle.tell() == 0:
@@ -38,9 +63,8 @@ class _FileLock:
             handle.flush()
         deadline = time.monotonic() + 15
         while True:
-            handle.seek(0)
             try:
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                _try_lock(handle)
                 self._handle = handle
                 return True
             except OSError:
@@ -48,17 +72,14 @@ class _FileLock:
                     handle.close()
                     if wait:
                         raise TimeoutError(
-                            "ParrotIA's Explorer queue is busy. Try again."
+                            "ParrotIA's right-click queue is busy. Try again."
                         )
                     return False
                 time.sleep(0.05)
 
     def release(self) -> None:
         if self._handle is not None:
-            import msvcrt
-
-            self._handle.seek(0)
-            msvcrt.locking(self._handle.fileno(), msvcrt.LK_UNLCK, 1)
+            _unlock(self._handle)
             self._handle.close()
             self._handle = None
 
@@ -170,15 +191,21 @@ def _make_window(requests: ExplorerQueue):
         calm_polling,
     )
     from .i18n import set_language
-    from .resources import set_window_icon
+    from .resources import APP_ID, set_window_icon
 
     calm_polling()
+    if sys.platform == "linux":
+        from ._desktop import linux_appearance
+
+        ctk.set_appearance_mode(linux_appearance() or "Light")
+    # Match the main window's StartupWMClass so docks show ParrotIA's icon.
+    window_class = APP_ID.capitalize() if sys.platform == "linux" else APP_ID
 
     class ExplorerWindow(ThemedWindow, ctk.CTk):
         """Native ttk widgets only: they resize without Python redraws."""
 
         def __init__(self) -> None:
-            super().__init__()
+            super().__init__(className=window_class)
             apply_desktop_scale(self)
             set_language()
             self.title(t("Transcribe on Parrot"))
@@ -342,14 +369,20 @@ def _run_window(requests: ExplorerQueue) -> None:
     _make_window(requests).mainloop()
 
 
+def _queue_directory() -> Path:
+    if os.name == "nt":
+        return Path(os.environ["LOCALAPPDATA"]) / "ParrotIA" / "explorer-queue"
+    state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state"
+    return Path(state) / "parrotia" / "right-click-queue"
+
+
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="Transcribe Explorer selections.")
+    parser = argparse.ArgumentParser(description="Transcribe file manager selections.")
     parser.add_argument("files", nargs="+", help="Audio/video files to transcribe.")
     args = parser.parse_args(argv)
-    if os.name != "nt":
-        parser.error("Explorer integration is only available on Windows.")
-    directory = Path(os.environ["LOCALAPPDATA"]) / "ParrotIA" / "explorer-queue"
-    requests = ExplorerQueue(directory)
+    if sys.platform not in ("win32", "linux"):
+        parser.error("The right-click queue is available on Windows and Linux.")
+    requests = ExplorerQueue(_queue_directory())
     with requests.gate:
         requests.publish([str(Path(path).resolve()) for path in args.files])
         if not requests.owner.acquire():

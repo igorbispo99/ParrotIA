@@ -22,6 +22,9 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+sys.path.insert(0, str(ROOT / "packaging"))
+
+import filetypes  # noqa: E402
 from parrotia.i18n import UI_LANGUAGES  # noqa: E402
 
 LINUX = ROOT / "packaging/linux"
@@ -31,6 +34,8 @@ DESKTOP_FILES = (
     LINUX / "parrotia.desktop",
     SNAP_DESKTOP,
 )
+SERVICE_MENU = LINUX / "parrotia-servicemenu.desktop"
+MIME_PACKAGE = LINUX / "parrotia-mime.xml"
 METAINFO = LINUX / "io.github.igorbispo99.ParrotIA.metainfo.xml"
 
 TRANSLATED = tuple(code for code in UI_LANGUAGES if code != "en")
@@ -73,7 +78,7 @@ def tr(code: str, message: str) -> str:
 
 # ------------------------------------------------------------ desktop entries
 def localize_desktop(text: str) -> str:
-    """Return a desktop entry with ``Comment``/``GenericName``/``Keywords`` per language."""
+    """Return a desktop entry with current file types and per-language text."""
     keys = {"Comment": SUMMARY, "GenericName": GENERIC_NAME, "Keywords": KEYWORDS}
     lines = [
         line
@@ -82,12 +87,32 @@ def localize_desktop(text: str) -> str:
     ]
     out: List[str] = []
     for line in lines:
-        out.append(line)
         field = line.split("=", 1)[0]
+        if field == "MimeType":
+            line = f"MimeType={filetypes.LINUX_MEDIA_TYPE};"
+        out.append(line)
         if field in keys:
             for code in TRANSLATED:
                 out.append(f"{field}[{code}]={tr(code, keys[field])}")
     return "\n".join(out) + "\n"
+
+
+def render_service_menu() -> str:
+    """Dolphin's right-click entry, for the DEB and RPM packages."""
+    names = "".join(f"Name[{code}]={tr(code, VERB_TITLE)}\n" for code in TRANSLATED)
+    return (
+        "[Desktop Entry]\n"
+        "Type=Service\n"
+        "X-KDE-ServiceTypes=KonqPopupMenu/Plugin\n"
+        "X-KDE-Priority=TopLevel\n"
+        f"MimeType={';'.join(filetypes.linux_mime_types())};\n"
+        "Actions=transcribe;\n"
+        "\n"
+        "[Desktop Action transcribe]\n"
+        f"Name={VERB_TITLE}\n{names}"
+        "Icon=parrotia\n"
+        "Exec=/opt/parrotia/parrotia-gui --shell %F\n"
+    )
 
 
 # ---------------------------------------------------------------- AppStream
@@ -291,6 +316,13 @@ def refresh_linux() -> List[Path]:
         updated = localize_desktop(original)
         if updated != original:
             path.write_text(updated, encoding="utf-8", newline="\n")
+            changed.append(path)
+    for path, text in (
+        (SERVICE_MENU, render_service_menu()),
+        (MIME_PACKAGE, filetypes.render_mime_package()),
+    ):
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8", newline="\n")
             changed.append(path)
     original = METAINFO.read_text(encoding="utf-8")
     updated = localize_metainfo(original)

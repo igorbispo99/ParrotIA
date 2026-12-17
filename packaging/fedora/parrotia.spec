@@ -28,6 +28,7 @@ Requires:       /usr/bin/ffmpeg
 Requires:       python3-tkinter
 Requires:       python3-pillow-tk
 Requires:       hicolor-icon-theme
+Requires:       shared-mime-info
 
 %description
 ParrotIA transcribes speech in audio and video files to text and subtitles
@@ -57,13 +58,15 @@ sed -i -e '/"faster-whisper>=/d' -e '/"av>=/d' pyproject.toml
 %pyproject_install
 %pyproject_save_files -l parrotia
 
-# The Explorer queue integrates with Windows Explorer only.
+# The right-click queue's own command is for Windows Explorer.
 rm %{buildroot}%{_bindir}/parrotia-explorer
 
 desktop-file-install --dir=%{buildroot}%{_datadir}/applications \
     packaging/linux/%{app_id}.desktop
 install -Dpm 0644 packaging/linux/%{app_id}.metainfo.xml \
     %{buildroot}%{_metainfodir}/%{app_id}.metainfo.xml
+install -Dpm 0644 packaging/linux/parrotia-mime.xml \
+    %{buildroot}%{_datadir}/mime/packages/%{app_id}.xml
 install -Dpm 0644 src/parrotia/assets/parrotia.png \
     %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/%{app_id}.png
 
@@ -82,6 +85,7 @@ appstreamcli validate --no-net --explain %{buildroot}%{_metainfodir}/%{app_id}.m
 %{_bindir}/parrotia-gui
 %{_datadir}/applications/%{app_id}.desktop
 %{_metainfodir}/%{app_id}.metainfo.xml
+%{_datadir}/mime/packages/%{app_id}.xml
 %{_datadir}/icons/hicolor/256x256/apps/%{app_id}.png
 
 
