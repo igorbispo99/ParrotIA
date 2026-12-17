@@ -121,7 +121,10 @@ parrotia.check   # "cuda": shows the component, cuBLAS version and visible GPUs
 ```
 
 It needs the host's NVIDIA driver, version 525 or newer (570 or newer for
-RTX 50-series GPUs). Models download on first use.
+RTX 50-series GPUs). GPU support in the Snap is experimental and has not been
+tested on a real GPU yet; please run `parrotia.check --model tiny --device cuda`
+and [report the result](https://github.com/igorbispo99/ParrotIA/issues).
+Models download on first use.
 To allow access to external drives, run `sudo snap connect parrotia:removable-media`.
 For scripts use `parrotia`; for package diagnostics use `parrotia.check`.
 

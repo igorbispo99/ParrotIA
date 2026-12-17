@@ -242,7 +242,7 @@
       <description>
         <p>A faster, native interface that resizes smoothly and uses your desktop's own file dialogs.</p>
         <p>Open audio and video files with ParrotIA from your file manager, and the output folder opens with the new transcripts selected when a job finishes.</p>
-        <p>The Snap can use NVIDIA GPUs with the optional parrotia+cuda component.</p>
+        <p>The Snap adds experimental NVIDIA GPU support, not yet tested on a real GPU, with the optional parrotia+cuda component.</p>
       </description>
     </release>
     <release version="1.7.0" date="2026-12-15">

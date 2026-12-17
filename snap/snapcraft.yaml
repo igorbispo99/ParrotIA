@@ -7,9 +7,12 @@ description: |
   Export plain text, Markdown, SRT, WebVTT and JSON transcripts. Process
   individual files or folders, detect languages and compare model speeds.
 
-  CPU inference works out of the box. For NVIDIA GPUs, add the optional CUDA
+  CPU inference works out of the box. NVIDIA GPU support is experimental and
+  has not been tested on a real GPU yet. To try it, add the optional CUDA
   component (about 550 MB) with sudo snap install parrotia+cuda; it needs the
   host's NVIDIA driver 525 or newer (570 or newer for RTX 50-series GPUs).
+  Please run parrotia.check --model tiny --device cuda and report the result
+  at https://github.com/igorbispo99/ParrotIA/issues.
 
   No account or API key is needed. The first use of each Whisper model
   downloads it from Hugging Face (about 75 MB to 3.1 GB; the default model is
@@ -38,7 +41,7 @@ components:
   cuda:
     type: standard
     version: 12.8.4.1
-    summary: NVIDIA CUDA acceleration for ParrotIA
+    summary: NVIDIA CUDA acceleration for ParrotIA (experimental)
     description: |
       NVIDIA cuBLAS 12.8 for GPU transcription. Install it with
       sudo snap install parrotia+cuda, then choose the cuda device. Needs an

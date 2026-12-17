@@ -32,8 +32,9 @@ line.
 The Snap builds its CTranslate2 with CUDA and loads cuBLAS from the optional
 `cuda` component, so you install no wheels: run
 `sudo snap install parrotia+cuda`. Without the component, choosing `cuda` runs
-on the CPU and the status line shows that install command. To confirm the GPU
-works, run `parrotia.check --model tiny --device cuda`.
+on the CPU and the status line shows that install command. This is experimental
+and has not been tested on a real GPU yet. To check whether your GPU works, run
+`parrotia.check --model tiny --device cuda`.
 
 ## Inference backends
 

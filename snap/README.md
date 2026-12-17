@@ -97,6 +97,8 @@ to the host driver that snapd exposes; it is used only for CUDA.
 
 ## NVIDIA CUDA component
 
+This is experimental: it has not been tested on a real GPU yet.
+
 GPU support is the optional `cuda` component, so CPU-only installs stay at their
 usual size. Users add it with `sudo snap install parrotia+cuda` (about 550 MB) and
 remove it with `sudo snap remove parrotia+cuda`. It contains only cuBLAS and
