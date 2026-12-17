@@ -47,13 +47,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# NVIDIA GPU acceleration (CUDA 12). The engine adds these wheels' DLL
-# directories to the search path at startup, so no system CUDA install is
-# required:  pip install "parrotia[cuda]"
+# NVIDIA GPU acceleration (CUDA 12):  pip install "parrotia[cuda]"
+# CTranslate2 4.6.3+ needs only cuBLAS (no cuDNN, and the CUDA runtime is built
+# in). ParrotIA loads the wheel's libraries before the first GPU model, so no
+# system CUDA install or library path is required. Same cuBLAS as the packages
+# (packaging/cuda-sources.json).
 cuda = [
-    "nvidia-cublas-cu12",
-    "nvidia-cudnn-cu12",
-    "nvidia-cuda-runtime-cu12",
+    "nvidia-cublas-cu12==12.8.4.1; sys_platform != 'darwin'",
+    "ctranslate2>=4.6.3",
 ]
 # Development / CI dependencies
 dev = [
