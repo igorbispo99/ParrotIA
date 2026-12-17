@@ -539,6 +539,8 @@ def test_dropped_batch_transcribes_every_file_and_writes_outputs(
     monkeypatch.setattr("parrotia.app.Transcriber.is_model_cached", lambda *a: True)
     info = Mock()
     monkeypatch.setattr("parrotia.app.messagebox.showinfo", info)
+    shown = Mock()
+    monkeypatch.setattr("parrotia.app.show_files_later", shown)
     assert drop(app, *files) == "copy"
     app._start_transcription()
     app._worker.join(timeout=5)
@@ -554,7 +556,60 @@ def test_dropped_batch_transcribes_every_file_and_writes_outputs(
     assert "2/2 files transcribed" in app.status.get()
     for path in files:
         assert path.with_suffix(".txt").read_text(encoding="utf-8").strip()
+    # The folder opens with every output selected, instead of a pop-up.
+    written, done = shown.call_args.args
+    assert {p.with_suffix("") for p in written} == {p.with_suffix("") for p in files}
+    assert all(path.is_file() for path in written)
+    done(True)
+    app._drain_events()
+    info.assert_not_called()
+    done(False)  # no file manager: list the files as before
+    app._drain_events()
     info.assert_called_once()
+
+
+def test_opening_the_folder_can_be_turned_off(selection, tmp_path, monkeypatch):
+    from parrotia import _settings
+
+    app = selection
+    info, shown = Mock(), Mock()
+    monkeypatch.setattr("parrotia.app.messagebox.showinfo", info)
+    monkeypatch.setattr("parrotia.app.show_files_later", shown)
+    (checkbox,) = [
+        child
+        for frame in app.outdir_entry.master.winfo_children()
+        for child in frame.winfo_children()
+        if child.winfo_name() == "open_folder"
+    ]
+    assert app.open_folder_var.get() and _settings.get("open_folder")
+    saved = [tmp_path / "ok.txt"]
+    try:
+        checkbox.invoke()
+        assert not _settings.get("open_folder")  # remembered for next time
+        app._on_batch_done(saved, [], 1)
+        app._on_batch_done(saved, [], 2)
+        app._on_batch_done(saved, [(Path("bad.wav"), "Unreadable")], 2)
+        shown.assert_not_called()
+        assert info.call_count == 3
+        assert str(saved[0]) in info.call_args_list[0].args[1]
+    finally:
+        checkbox.invoke()
+    assert _settings.get("open_folder")
+    app._on_batch_done(saved, [], 1)
+    shown.assert_called_once()
+
+
+def test_failed_files_are_still_reported(selection, tmp_path, monkeypatch):
+    info, shown = Mock(), Mock()
+    monkeypatch.setattr("parrotia.app.messagebox.showinfo", info)
+    monkeypatch.setattr("parrotia.app.show_files_later", shown)
+    saved = [tmp_path / "ok.txt"]
+    selection._on_batch_done(saved, [(Path("bad.wav"), "Unreadable")], 2)
+    shown.assert_called_once_with(saved)
+    assert "bad.wav: Unreadable" in info.call_args.args[1]
+    shown.reset_mock()
+    selection._on_batch_done([], [(Path("bad.wav"), "Unreadable")], 1)
+    shown.assert_not_called()
 
 
 def test_deleted_selected_file_is_revalidated_at_start(

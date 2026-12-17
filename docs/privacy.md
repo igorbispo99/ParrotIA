@@ -21,8 +21,11 @@ computer, and ParrotIA has no accounts, advertising or analytics.
   that cache share. On macOS they are in
   `~/Library/Application Support/parrotia/models` and on Linux in
   `~/.local/share/parrotia/models`. Delete these folders to remove the models.
+- **Your preferences** (currently only whether to open the folder when a
+  transcription finishes) are kept in a small `settings.json` file in your user
+  data folder.
 - **A short-lived list of file paths** may be written to your user data folder
-  when you use the Windows Explorer action, so the app can open the files you
+  when you use the right-click **Transcribe on Parrot** action, so the app can open the files you
   selected.
 
 ## The only network connection

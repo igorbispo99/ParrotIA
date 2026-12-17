@@ -157,7 +157,13 @@ def exercise_gui(audio: Path) -> dict:
             time.sleep(0.02)
         raise TimeoutError("GUI transcription/cancellation did not finish")
 
+    shown = []
     with (
+        # No file manager runs on the test display.
+        patch(
+            "parrotia.app.show_files_later",
+            side_effect=lambda paths, done=None: shown.append(list(paths)),
+        ),
         patch(
             "parrotia.app.messagebox.showinfo",
             side_effect=lambda *a, **k: dialogs.append(a),
@@ -174,6 +180,7 @@ def exercise_gui(audio: Path) -> dict:
             app.transcribe_btn.invoke()
             wait()
             assert "Done." in app.status.get(), app.status.get()
+            assert [len(files) for files in shown] == [5], shown
             transcript = app.preview.get("1.0", "end").strip()
             assert transcript and "test" in transcript.lower(), transcript
             for suffix in ["txt", "md", "srt", "vtt", "json"]:

@@ -21,7 +21,8 @@ Or use the platform launcher (runs from source; edit the `PYTHON` variable insid
 
 1. Drag one or more audio/video files or folders anywhere onto the window, select multiple files with **Files…**, or choose a **Folder…**
 2. Choose a **model**, **language**, **device**, and **output formats**
-3. Click **Transcribe** — each file's outputs are saved next to it (or in a folder you choose) and previewed in the window; a batch reports overall progress and a per-file summary at the end
+3. Click **Transcribe** — each file's outputs are saved next to it (or in a folder you choose) and previewed in the window; a batch reports overall progress
+4. When it finishes, the output folder opens with the new files selected (GNOME Files and the Snap can select only one). If outputs are spread over several folders, the first three open. If some files failed, a summary lists them. To turn this off, untick **Open folder when finished**; ParrotIA remembers your choice and shows a message instead
 
 The input card shows a drop hint before you start and turns green with a
 **Release to select** message while you drag files over the window. After a drop,
@@ -149,7 +150,8 @@ right-click, and choose **Transcribe on Parrot**. On Windows 11, open
 uses `large-v3-turbo` with automatic language/device detection, and saves a UTF-8
 `.txt` beside each source. Additional selections join the same queue. A failed
 file is reported in the window while the rest continue; **Cancel queue** stops
-the remaining work.
+the remaining work. When the queue finishes, the folder opens with the new
+transcripts selected, unless you turned that off in the main window.
 
 Existing files are preserved: `meeting.mp4` produces `meeting.txt`, or
 `meeting (1).txt`, `meeting (2).txt`, etc. if needed. Read-only folders report an

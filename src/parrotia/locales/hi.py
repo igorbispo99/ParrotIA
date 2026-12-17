@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "फ़ाइलें…",
     "Choose output folder…": "आउटपुट फ़ोल्डर चुनें…",
     "Output folder (optional)": "आउटपुट फ़ोल्डर (वैकल्पिक)",
+    "Open folder when finished": "पूरा होने पर फ़ोल्डर खोलें",
     "Invalid input": "अमान्य इनपुट",
     "Privacy": "गोपनीयता",
     "License and source": "लाइसेंस और स्रोत",

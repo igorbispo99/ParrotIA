@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "File…",
     "Choose output folder…": "Pilih folder output…",
     "Output folder (optional)": "Folder output (opsional)",
+    "Open folder when finished": "Buka folder setelah selesai",
     "Invalid input": "Input tidak valid",
     "Privacy": "Privasi",
     "License and source": "Lisensi dan sumber",
