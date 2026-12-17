@@ -117,6 +117,14 @@ def main() -> int:
     try:
         if len(sys.argv) == 3 and sys.argv[1] == "--smoke-test":
             _smoke_test(Path(sys.argv[2]))
+        elif len(sys.argv) == 3 and sys.argv[1] == "--check-cuda":
+            # Proves the bundled cuBLAS loads and is the copy CTranslate2 will
+            # open by name; needs no GPU.
+            from parrotia import _cuda
+
+            Path(sys.argv[2]).write_text(
+                json.dumps(_cuda.check(), indent=2), encoding="utf-8"
+            )
         elif len(sys.argv) == 4 and sys.argv[1] == "--lifecycle-smoke-test":
             from lifecycle_smoke import run
 
@@ -134,6 +142,7 @@ def main() -> int:
         print(detail, file=sys.stderr)
         if len(sys.argv) >= 3 and sys.argv[1] in (
             "--smoke-test",
+            "--check-cuda",
             "--lifecycle-smoke-test",
         ):
             Path(sys.argv[2]).write_text(detail, encoding="utf-8")
