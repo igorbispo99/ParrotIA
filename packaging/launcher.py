@@ -1,4 +1,4 @@
-"""Standalone desktop executable: the GUI or Windows Explorer's queue."""
+"""Standalone desktop executable: the GUI or the right-click queue."""
 
 from __future__ import annotations
 

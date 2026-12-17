@@ -6,6 +6,64 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-17
+
+### Added
+- Right-click audio or video files and choose **Open With → ParrotIA** on Linux
+  (DEB, RPM), macOS and the Microsoft Store edition. The files are selected as if
+  dropped in the window, and your media player stays the default. The Windows
+  installer keeps its one-click **Transcribe on Parrot** action, and the DEB
+  and RPM packages add the same action to KDE's Dolphin.
+- When a transcription finishes, the output folder opens with the new files
+  selected (GNOME Files and the Snap can select only one). Untick
+  **Open folder when finished** to turn it off; the choice is remembered. This
+  replaces the "Saved files" pop-up, which now appears only if this is turned
+  off, the folder cannot be opened or some files failed.
+- Experimental NVIDIA GPU transcription in the Snap. The Snap's CTranslate2 is now built for
+  CUDA, and the optional `parrotia+cuda` component (about 550 MB) supplies cuBLAS,
+  so CPU-only installs stay small. Install it with
+  `sudo snap install parrotia+cuda`. Choosing `cuda` previously ran on the CPU
+  without saying so. This has not been tested on a real GPU yet: if you have an
+  NVIDIA card, please run `parrotia.check --model tiny --device cuda` and
+  [report the result](https://github.com/igorbispo99/ParrotIA/issues).
+- `parrotia.check` reports CUDA readiness and checks GPU inference with
+  `--model tiny --device cuda`.
+
+### Changed
+- Rebuild the desktop and Explorer windows from native ttk widgets with
+  pre-rendered, opaque 9-slice images. Tk now stretches every card, button,
+  field and badge in C, so resizing no longer runs Python redraws that lagged
+  and left trails around the window (about 1 s per resize step on a 200%
+  Linux display before, about 35 ms after). CustomTkinter only provides the
+  window, DPI and appearance tracking.
+- A more compact layout that fits the default window at 100%, 150% and 200%
+  scaling, with a single Options card, a framed transcript, wrapping hints and
+  header badges that flow onto a second line for longer translations.
+- Linux file and folder choosers use the desktop's own dialog through the XDG
+  desktop portal (also inside the Snap), then `kdialog` or `zenity`, before
+  falling back to Tk's dialog. The window keeps repainting while a dialog is
+  open. Set `PARROTIA_TK_DIALOGS=1` to always use Tk's dialog. Adds the small
+  pure-Python `jeepney` D-Bus client on Linux.
+- Prefer a desktop UI typeface on Linux (Inter, Adwaita Sans, Cantarell,
+  Ubuntu, Noto Sans, …) and Segoe UI on Windows.
+- Poll the system appearance twice a second instead of every 30 ms.
+- Paint cards, the header, the drop zone and the transcript frame as a flat
+  fill with image corners and outline strips instead of tiling a rounded
+  image across them. Tk copies images slowly on macOS, so this halves the
+  time each resize step takes there (about 92 ms to 46 ms for the main
+  window); the window looks the same, pixel for pixel.
+- When a requested GPU cannot load a model and ParrotIA uses the CPU, the
+  status line says so. Inside the Snap without the CUDA component, it shows the
+  install command.
+
+### Fixed
+- Match the UI to the desktop scale on scaled Linux (X11/Xwayland) desktops.
+  Text followed `Xft.dpi` while padding, borders and images stayed at 100%,
+  so controls were cramped and clipped the transcript, Transcribe button and
+  status line.
+- Buttons no longer truncate long translations of "Transcribe" and "Cancel".
+- Higher-contrast button, hint and focus colours in light and dark mode.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added
@@ -227,6 +285,7 @@ First packaged release.
   package-relative.
 - Launchers (`run.bat`, `run.sh`) updated to run the package from source.
 
+[1.7.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.1
 [1.7.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.0
 [1.6.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.1
 [1.6.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.0

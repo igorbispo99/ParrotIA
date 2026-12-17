@@ -81,7 +81,9 @@ downloaded model.
   process can write to the profile folder and that the file is visible outside the
   package. Only the Windows Explorer queue file lives under `LocalAppData`, and the
   Store edition has no Explorer action.
-- **No Explorer right-click action in the first Store edition.** The action is a
+- **Open with, but no one-click Explorer action in the first Store edition.** The
+  package declares ParrotIA for audio and video files, so it is listed under
+  **Open with**. The one-click **Transcribe on Parrot** action is a
   per-user registry entry created by the Inno installer. A packaged app would
   need a different mechanism (a registered Explorer command component).
 - **The install folder is read-only.** The app must not write next to its own

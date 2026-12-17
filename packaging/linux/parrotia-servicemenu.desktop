@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+X-KDE-Priority=TopLevel
+MimeType=audio/mpeg;audio/x-wav;audio/wav;audio/vnd.wave;audio/mp4;audio/x-m4a;audio/ogg;audio/x-vorbis+ogg;audio/x-flac+ogg;audio/x-opus+ogg;audio/opus;audio/flac;audio/x-flac;audio/aac;audio/x-ms-wma;video/mp4;video/x-matroska;video/quicktime;video/x-msvideo;video/vnd.avi;video/webm;audio/webm;
+Actions=transcribe;
+
+[Desktop Action transcribe]
+Name=Transcribe on Parrot
+Name[es]=Transcribir con Parrot
+Name[pt]=Transcrever com o Parrot
+Name[fr]=Transcrire avec Parrot
+Name[de]=Mit Parrot transkribieren
+Name[it]=Trascrivi con Parrot
+Name[ru]=Транскрибировать в Parrot
+Name[uk]=Транскрибувати в Parrot
+Name[pl]=Transkrybuj w Parrot
+Name[tr]=Parrot ile yazıya dök
+Name[zh]=使用 Parrot 转录
+Name[ja]=Parrot で文字起こし
+Name[ko]=Parrot으로 받아쓰기
+Name[hi]=Parrot से ट्रांसक्राइब करें
+Name[id]=Transkripsi dengan Parrot
+Icon=parrotia
+Exec=/opt/parrotia/parrotia-gui --shell %F

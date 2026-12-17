@@ -10,30 +10,37 @@ import sys
 import threading
 import traceback
 from pathlib import Path
-from tkinter import TclError, Text, filedialog, messagebox, ttk
+from tkinter import (
+    BooleanVar,
+    PhotoImage,
+    StringVar,
+    TclError,
+    Text,
+    messagebox,
+    ttk,
+)
 from typing import Optional
 
 import customtkinter as ctk
 from PIL import Image
 from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 
-from . import formats
+from . import _dialogs, _settings, formats
 from .i18n import language_label, set_language, t
 from ._inputs import collect_audio_files, resolve_inputs
+from ._reveal import show_files_later
 from ._theme import (
-    BLUE,
-    CARD_BG,
-    CARD_SOFT,
-    CORAL,
-    GOLD,
-    GREEN,
-    INK,
-    MUTED,
+    BADGES,
     TEAL_DARK,
     WINDOW_BG,
     ControlTheme,
+    Progress,
+    ThemedWindow,
+    apply_desktop_scale,
+    calm_polling,
 )
 from .resources import (
+    APP_ID,
     LICENSE_URL,
     PRIVACY_URL,
     PROJECT_URL,
@@ -53,18 +60,7 @@ from .transcriber import (
 
 ctk.set_appearance_mode("System")
 ctk.set_default_color_theme("blue")
-
-# Reverse-DNS application ID shared by the desktop entry, icon and AppStream
-# metadata (packaging/linux/io.github.igorbispo99.ParrotIA.*).
-APP_ID = "io.github.igorbispo99.ParrotIA"
-
-# Banner-style feature badges: (label, colour).
-_BADGES = [
-    ("Local processing", TEAL_DARK),
-    ("Private audio", BLUE),
-    ("Fast & Easy", GOLD),
-    ("Powered by Whisper", GREEN),
-]
+calm_polling()
 
 
 def _audio_filetypes() -> "list[tuple[str, str]]":
@@ -86,9 +82,10 @@ def _download_notice(model: str, size: str) -> str:
     )
 
 
-class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
+class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
     def __init__(self) -> None:
         set_language()  # follow the operating system's language
+        self._events: "queue.Queue[tuple]" = queue.Queue()
         initial_appearance = None
         if sys.platform == "linux":
             from ._desktop import linux_appearance
@@ -99,11 +96,19 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         # StartupWMClass across Tk versions. Keep the canonical ID elsewhere.
         window_class = APP_ID.capitalize() if sys.platform == "linux" else APP_ID
         super().__init__(className=window_class)
+        if sys.platform == "darwin":
+            # Finder's "Open With" sends files as an event, also at launch. Queue
+            # them from the start; they are handled once the window is built.
+            self.createcommand(
+                "::tk::mac::OpenDocument",
+                lambda *paths: self._events.put(("open", paths)),
+            )
+        apply_desktop_scale(self)
 
         self.title(t("ParrotIA — Local Audio & Video Transcriber"))
         set_window_icon(self)
         self.geometry("860x820")
-        self.minsize(740, 680)
+        self.minsize(700, 640)
         self.configure(fg_color=WINDOW_BG)
 
         if sys.platform == "darwin":
@@ -117,7 +122,6 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self._backend_opts = backend_options(self._transcriber.backend)
         self._worker: Optional[threading.Thread] = None
         self._cancel_event = threading.Event()
-        self._events: "queue.Queue[tuple]" = queue.Queue()
         self._result: Optional[TranscriptionResult] = None
         self._total_jobs = 0
         self._downloading = False
@@ -131,7 +135,9 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
 
         self._control_theme = ControlTheme(self)
         self._build_ui()
-        self._control_theme.refresh()
+        self._theme_listeners = (self._on_theme,)
+        self._control_theme.apply_widgets()
+        self.after_idle(self._fit_minsize)
         self._setup_drop_target()
         self._appearance_watcher = None
         if sys.platform == "linux":
@@ -146,74 +152,73 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             self.createcommand("::tk::mac::Quit", self._on_close)
 
     # ----------------------------------------------------------------- UI ---
-    def _set_appearance_mode(self, mode_string):
-        super()._set_appearance_mode(mode_string)
-        if hasattr(self, "_control_theme"):
-            self._control_theme.refresh()
-
-    def _set_scaling(self, new_widget_scaling, new_window_scaling):
-        super()._set_scaling(new_widget_scaling, new_window_scaling)
-        if hasattr(self, "_control_theme"):
-            self._control_theme.refresh()
-
+    # Every widget below is a native ttk/Tk widget drawn by Tk in C. Avoid
+    # CustomTkinter widgets here: each one redraws a canvas in Python on every
+    # resize event, which made the window lag and leave trails.
     def _build_ui(self) -> None:
+        theme = self._control_theme
+        px = theme.px
+        self._gutter = px(16)
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(4, weight=1, minsize=124)
+        # The transcript grows with the window but keeps a few lines visible.
+        self.grid_rowconfigure(3, weight=1, minsize=px(150))
 
         self._build_hero()
 
         # --- Input selection (files, folders, or a native drop) -------------
-        file_frame = self._card(row=1)
+        file_frame = self._card(row=1, style="Dropidle.TFrame")
         self.input_card = file_frame
-        file_frame.configure(border_width=2, border_color=BLUE)
+        self._drop_tone = "idle"
         file_frame.grid_columnconfigure(0, weight=1)
-        self.drop_hint = ctk.CTkLabel(
+        self.drop_hint = ttk.Label(
             file_frame,
             text=t(
                 "Drag and drop audio/video files or folders anywhere in this window."
             ),
-            font=ctk.CTkFont(size=14, weight="bold"),
-            text_color=INK,
+            style="Hint.TLabel",
             anchor="w",
             justify="left",
-            wraplength=660,
         )
         self.drop_hint.grid(
-            row=0, column=0, columnspan=3, sticky="ew", padx=14, pady=(8, 6)
+            row=0, column=0, columnspan=3, sticky="ew", padx=px(12), pady=(px(9), px(8))
         )
+        # Wrap the hint to the card's width, only when that width changes.
+        file_frame.bind("<Configure>", self._wrap_drop_hint, add="+")
 
-        self.input_var = ctk.StringVar()
+        self.input_var = StringVar(master=self)
         self.file_entry = ttk.Entry(
             file_frame,
             name="input_path",
-            font=self._control_theme.font,
+            font=theme.font,
             textvariable=self.input_var,
             takefocus=True,
         )
-        self.file_entry.grid(row=1, column=0, sticky="ew", padx=(14, 8), pady=(0, 14))
+        self.file_entry.grid(
+            row=1, column=0, sticky="ew", padx=(px(12), px(8)), pady=(0, px(12))
+        )
         self.files_btn = self._action_button(
             file_frame, t("Files…"), self._browse_input
         )
-        self.files_btn.grid(row=1, column=1, padx=(0, 6), pady=(0, 14))
+        self.files_btn.grid(row=1, column=1, padx=(0, px(6)), pady=(0, px(12)))
         self.folder_btn = self._action_button(
             file_frame, t("Folder…"), self._browse_folder
         )
-        self.folder_btn.grid(row=1, column=2, padx=(0, 14), pady=(0, 14))
+        self.folder_btn.grid(row=1, column=2, padx=(0, px(12)), pady=(0, px(12)))
         self.input_var.trace_add("write", self._input_edited)
 
-        # --- Options --------------------------------------------------------
+        # --- Options, output formats and folder ----------------------------
         options = self._card(row=2)
         for col in (1, 3):
-            options.grid_columnconfigure(col, weight=1)
+            options.grid_columnconfigure(col, weight=1, uniform="option")
         self._heading(options, t("Options"), row=0, columnspan=4)
 
         opts = self._backend_opts
-        self.model_var = ctk.StringVar(value=opts.default_model)
+        self.model_var = StringVar(master=self, value=opts.default_model)
         # Language names are shown in their own language; map labels to codes.
         self._language_codes = {language_label(c): c for c in LANGUAGES.values()}
-        self.language_var = ctk.StringVar(value=language_label(None))
-        self.device_var = ctk.StringVar(value=opts.devices[0])
-        self.compute_var = ctk.StringVar(value=opts.compute_types[0])
+        self.language_var = StringVar(master=self, value=language_label(None))
+        self.device_var = StringVar(master=self, value=opts.devices[0])
+        self.compute_var = StringVar(master=self, value=opts.compute_types[0])
 
         self._add_option(
             options, 1, 0, t("Model"), opts.models, self.model_var, "model"
@@ -234,59 +239,87 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             options, 2, 2, t("Compute"), opts.compute_types, self.compute_var, "compute"
         )
 
-        # --- Output formats + folder ---------------------------------------
-        output = self._card(row=3)
-        output.grid_columnconfigure(0, weight=1)
-        self._heading(output, t("Save as"), row=0)
-
-        formats_row = ctk.CTkFrame(output, fg_color="transparent")
-        formats_row.grid(row=1, column=0, sticky="w", padx=8)
-        self.format_vars: "dict[str, ctk.BooleanVar]" = {}
+        ttk.Separator(options).grid(
+            row=3, column=0, columnspan=4, sticky="ew", padx=px(12), pady=px(6)
+        )
+        self._heading(options, t("Save as"), row=4, columnspan=4)
+        formats_row = ttk.Frame(options)
+        formats_row.grid(row=5, column=0, columnspan=4, sticky="w", padx=px(8))
+        self.format_vars: "dict[str, BooleanVar]" = {}
         defaults = {"txt", "md", "srt"}
         for i, fmt in enumerate(formats.WRITERS):
-            var = ctk.BooleanVar(value=fmt in defaults)
+            var = BooleanVar(master=self, value=fmt in defaults)
             ttk.Checkbutton(
                 formats_row, text=fmt.upper(), variable=var, takefocus=True
-            ).grid(row=0, column=i, padx=6, pady=4)
+            ).grid(row=0, column=i, padx=px(4), pady=px(2))
             self.format_vars[fmt] = var
 
-        out_row = ctk.CTkFrame(output, fg_color="transparent")
-        out_row.grid(row=2, column=0, sticky="ew", padx=8, pady=(4, 12))
-        out_row.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(
-            out_row, text=t("Output folder (optional)"), text_color=MUTED, height=22
-        ).grid(row=0, column=0, columnspan=2, sticky="w", padx=4)
-        self.outdir_entry = ttk.Entry(
-            out_row, name="output_folder", takefocus=True, font=self._control_theme.font
+        out_row = ttk.Frame(options)
+        out_row.grid(
+            row=6,
+            column=0,
+            columnspan=4,
+            sticky="ew",
+            padx=px(12),
+            pady=(px(4), px(12)),
         )
-        self.outdir_entry.grid(row=1, column=0, sticky="ew", padx=(4, 8))
+        out_row.grid_columnconfigure(0, weight=1)
+        out_heading = ttk.Frame(out_row)
+        out_heading.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, px(3)))
+        out_heading.grid_columnconfigure(0, weight=1)
+        ttk.Label(
+            out_heading, text=t("Output folder (optional)"), style="Muted.TLabel"
+        ).grid(row=0, column=0, sticky="w")
+        self.open_folder_var = BooleanVar(
+            master=self, value=_settings.get("open_folder")
+        )
+        ttk.Checkbutton(
+            out_heading,
+            name="open_folder",
+            text=t("Open folder when finished"),
+            variable=self.open_folder_var,
+            command=lambda: _settings.save("open_folder", self.open_folder_var.get()),
+            takefocus=True,
+        ).grid(row=0, column=1, sticky="e")
+        self.outdir_entry = ttk.Entry(
+            out_row, name="output_folder", takefocus=True, font=theme.font
+        )
+        self.outdir_entry.grid(row=1, column=0, sticky="ew", padx=(0, px(8)))
         self._action_button(
             out_row, t("Choose output folder…"), self._browse_outdir
-        ).grid(row=1, column=1, padx=(0, 4))
+        ).grid(row=1, column=1)
 
         # --- Preview --------------------------------------------------------
-        preview_card = self._card(row=4, weight_row=1)
+        preview_card = self._card(row=3, expand=True)
         preview_card.grid_columnconfigure(0, weight=1)
-        preview_card.grid_rowconfigure(1, weight=1, minsize=60)
-        self._heading(preview_card, t("Transcript"), row=0, columnspan=2)
+        preview_card.grid_rowconfigure(1, weight=1)
+        self._heading(preview_card, t("Transcript"), row=0)
+        # A field-styled frame gives the Text widget rounded corners and a
+        # focus outline that match the entries.
+        box = ttk.Frame(preview_card, style="Field.TFrame")
+        box.grid(row=1, column=0, sticky="nsew", padx=px(12), pady=(0, px(12)))
+        box.grid_columnconfigure(0, weight=1)
+        box.grid_rowconfigure(0, weight=1)
         self.preview = Text(
-            preview_card,
+            box,
             name="transcript",
             wrap="word",
             takefocus=True,
-            height=6,
+            height=4,
+            width=40,
             relief="flat",
-            highlightthickness=2,
-            highlightcolor=BLUE,
-            padx=6,
-            pady=4,
+            borderwidth=0,
+            highlightthickness=0,
+            padx=px(8),
+            pady=px(6),
+            undo=False,
         )
-        scroll = ttk.Scrollbar(
-            preview_card, command=self.preview.yview, takefocus=False
-        )
+        scroll = ttk.Scrollbar(box, command=self.preview.yview, takefocus=False)
         self.preview.configure(yscrollcommand=scroll.set)
-        self.preview.grid(row=1, column=0, sticky="nsew", padx=(12, 0), pady=(0, 12))
-        scroll.grid(row=1, column=1, sticky="ns", padx=(0, 12), pady=(0, 12))
+        self.preview.grid(row=0, column=0, sticky="nsew", padx=(px(4), 0), pady=px(4))
+        scroll.grid(row=0, column=1, sticky="ns", padx=px(3), pady=px(6))
+        self.preview.bind("<FocusIn>", lambda _e: box.state(["focus"]), add="+")
+        self.preview.bind("<FocusOut>", lambda _e: box.state(["!focus"]), add="+")
         # Handle traversal before the Text class bindings consume Tab.
         self.preview.bind(
             "<<NextWindow>>", lambda event: self._leave_preview(forward=True)
@@ -301,7 +334,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self._set_preview(t("Your transcript will land right here…"))
 
         # --- Actions --------------------------------------------------------
-        bar = ctk.CTkFrame(self, fg_color="transparent")
+        bar = ttk.Frame(self, style="Window.TFrame")
         self.transcribe_btn = self._action_button(
             bar, t("Transcribe"), self._start_transcription, style="Primary.TButton"
         )
@@ -311,37 +344,78 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         )
         self.cancel_btn.configure(state="disabled", takefocus=False)
         self.cancel_btn.pack(side="right")
-
-        bar.grid(row=5, column=0, sticky="ew", padx=16, pady=(0, 8))
+        bar.grid(
+            row=4, column=0, sticky="ew", padx=self._gutter - px(3), pady=(0, px(4))
+        )
 
         # --- Progress / status ---------------------------------------------
-        self.progress = ctk.CTkProgressBar(self, progress_color=GREEN, height=10)
-        self.progress.grid(row=6, column=0, sticky="ew", padx=16, pady=(0, 4))
-        self.progress.set(0.0)
+        self.progress = Progress(self, takefocus=False)
+        self.progress.grid(
+            row=5, column=0, sticky="ew", padx=self._gutter, pady=(px(2), px(4))
+        )
 
-        self._status_text = ctk.StringVar(value=t("Ready when you are."))
+        self._status_text = StringVar(master=self, value=t("Ready when you are."))
         self.status = ttk.Entry(
             self,
             name="transcription_status",
             style="Status.TEntry",
-            font=self._control_theme.font,
+            font=theme.font,
             textvariable=self._status_text,
             state="readonly",
             takefocus=True,
         )
-        self.status.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 4))
+        self.status.grid(
+            row=6, column=0, sticky="ew", padx=self._gutter - px(6), pady=(0, px(2))
+        )
 
         # --- Links: privacy statement, license/source and bundled notices ---
-        footer = ctk.CTkFrame(self, fg_color="transparent")
-        footer.grid(row=8, column=0, sticky="ew", padx=12, pady=(0, 8))
+        footer = ttk.Frame(self, style="Window.TFrame")
+        footer.grid(
+            row=7, column=0, sticky="ew", padx=self._gutter - px(9), pady=(0, px(8))
+        )
         for label, command in (
             (t("Privacy"), lambda: open_url(PRIVACY_URL)),
             (t("License and source"), lambda: open_url(LICENSE_URL)),
             (t("Third-party notices"), self._show_notices),
         ):
             self._action_button(footer, label, command, style="Link.TButton").pack(
-                side="left", padx=(0, 4)
+                side="left"
             )
+
+    def _on_theme(self, theme: ControlTheme) -> None:
+        """Re-render the few scale-dependent images that are not styles."""
+        size = theme.px(56)
+        if getattr(self, "_logo_size", None) != size:
+            self._logo_size = size
+            logo = self._logo_source.resize((size, size), Image.Resampling.LANCZOS)
+            flat = Image.new("RGB", logo.size, TEAL_DARK)
+            flat.paste(logo, mask=logo.getchannel("A"))
+            header = f"P6 {size} {size} 255 ".encode()
+            self._logo.configure(data=header + flat.tobytes(), format="ppm")
+        for label, (_text, color) in zip(self._badge_labels, BADGES):
+            label.configure(image=theme.images[f"Dot.{color}"])
+        self.grid_rowconfigure(3, minsize=theme.px(150))
+        self._hint_width = None
+        self._wrap_drop_hint()
+        if getattr(self, "_logo_size", None) and self.winfo_ismapped():
+            self.after_idle(self._fit_minsize)
+
+    def _fit_minsize(self) -> None:
+        """Never let the window shrink below its content (it varies with the
+        language, font and scale), so nothing is clipped at the bottom."""
+        try:
+            self.update_idletasks()  # finish pending layout first
+            needed = self.winfo_reqheight()
+            reverse = getattr(self, "_reverse_window_scaling", lambda v: v)
+            self.minsize(700, max(640, int(reverse(needed)) + 1))
+        except TclError:
+            pass  # closed meanwhile
+
+    def _wrap_drop_hint(self, _event=None) -> None:
+        width = self.input_card.winfo_width() - self._control_theme.px(32)
+        if width > 50 and width != getattr(self, "_hint_width", None):
+            self._hint_width = width
+            self.drop_hint.configure(wraplength=width)
 
     @staticmethod
     def _action_button(parent, label, command, **kwargs) -> ttk.Button:
@@ -379,72 +453,99 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
     # --- Reusable visual building blocks (parrot-themed) --------------------
     def _build_hero(self) -> None:
         """A branded banner-style header: parrot logo, wordmark and badges."""
-        hero = ctk.CTkFrame(self, fg_color=TEAL_DARK, corner_radius=16)
-        hero.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 12))
+        theme = self._control_theme
+        px = theme.px
+        hero = ttk.Frame(self, style="Hero.TFrame")
+        hero.grid(
+            row=0, column=0, sticky="ew", padx=self._gutter, pady=(px(14), px(10))
+        )
         hero.grid_columnconfigure(1, weight=1)
 
         # A bitmap avoids color-emoji font crashes in older Linux Tk builds.
         with Image.open(Path(__file__).with_name("assets") / "parrotia.png") as logo:
-            self._logo = ctk.CTkImage(light_image=logo.copy(), size=(64, 64))
-        ctk.CTkLabel(hero, text="", image=self._logo).grid(
-            row=0, column=0, rowspan=2, padx=(20, 10), pady=(16, 14)
+            self._logo_source = logo.convert("RGBA")
+        self._logo = PhotoImage(master=self)
+        ttk.Label(hero, image=self._logo, style="Hero.TLabel").grid(
+            row=0, column=0, rowspan=3, sticky="n", padx=(px(14), px(12)), pady=px(12)
         )
 
-        wordmark = ctk.CTkFrame(hero, fg_color="transparent")
-        wordmark.grid(row=0, column=1, sticky="w", padx=(0, 16), pady=(18, 0))
-        ctk.CTkLabel(
-            wordmark,
-            text="Parrot",
-            text_color="#FFFFFF",
-            font=ctk.CTkFont(size=30, weight="bold"),
-        ).grid(row=0, column=0)
-        ctk.CTkLabel(
-            wordmark,
-            text="IA",
-            text_color=GOLD,
-            font=ctk.CTkFont(size=30, weight="bold"),
-        ).grid(row=0, column=1)
+        wordmark = ttk.Frame(hero, style="HeroInner.TFrame")
+        wordmark.grid(row=0, column=1, sticky="w", pady=(px(8), 0))
+        ttk.Label(wordmark, text="Parrot", style="HeroTitle.TLabel").pack(side="left")
+        ttk.Label(wordmark, text="IA", style="HeroAccent.TLabel").pack(side="left")
+        ttk.Label(
+            hero, text=t("Local Audio & Video Transcriber"), style="HeroSub.TLabel"
+        ).grid(row=1, column=1, sticky="w")
 
-        ctk.CTkLabel(
-            hero,
-            text=t("Local Audio & Video Transcriber"),
-            text_color="#C9E9E6",
-            font=ctk.CTkFont(size=13),
-        ).grid(row=1, column=1, sticky="w", padx=(0, 16), pady=(0, 6))
+        # Badges flow onto a second line when a translation doesn't fit.
+        self._badges = ttk.Frame(hero, style="HeroInner.TFrame")
+        self._badges.grid(
+            row=2, column=1, sticky="ew", padx=(0, px(12)), pady=(px(8), px(12))
+        )
+        self._badge_labels = [
+            ttk.Label(
+                self._badges,
+                text=" " + t(text),
+                image=theme.images[f"Dot.{color}"],
+                compound="left",
+                style="Badge.TLabel",
+            )
+            for text, color in BADGES
+        ]
+        self._badge_rows: "tuple[tuple[int, int], ...]" = ()
+        self._badges.bind("<Configure>", self._flow_badges, add="+")
+        self._flow_badges()
 
-        badges = ctk.CTkFrame(hero, fg_color="transparent")
-        badges.grid(row=2, column=0, columnspan=2, sticky="w", padx=18, pady=(2, 16))
-        for i, (text, color) in enumerate(_BADGES):
-            ctk.CTkLabel(
-                badges,
-                text=f"  {t(text)}  ",
-                height=26,
-                corner_radius=13,
-                fg_color=color,
-                text_color="#FFFFFF",
-                font=ctk.CTkFont(size=11, weight="bold"),
-            ).grid(row=0, column=i, padx=(0, 8))
+    def _flow_badges(self, _event=None) -> None:
+        """Lay badges out left to right, wrapping when a row is full."""
+        gap = self._control_theme.px(6)
+        available = self._badges.winfo_width()
+        if available <= 1:
+            available = 10**6  # not laid out yet: one row
+        spots, x, y, height = [], 0, 0, 0
+        for label in self._badge_labels:
+            width, row_height = label.winfo_reqwidth(), label.winfo_reqheight()
+            if x and x + width > available:
+                x, y = 0, y + height + gap
+            spots.append((x, y))
+            x += width + gap
+            height = max(height, row_height)
+        if tuple(spots) == self._badge_rows:
+            return
+        self._badge_rows = tuple(spots)
+        for label, (x, y) in zip(self._badge_labels, spots):
+            label.place(x=x, y=y)
+        self._badges.configure(height=y + height)
 
-    def _card(self, row: int, weight_row: bool = False) -> ctk.CTkFrame:
-        card = ctk.CTkFrame(self, fg_color=CARD_BG, corner_radius=14)
-        sticky = "nsew" if weight_row else "ew"
-        card.grid(row=row, column=0, sticky=sticky, padx=16, pady=(0, 10))
+    def _card(
+        self, row: int, *, expand: bool = False, style: str = "Card.TFrame"
+    ) -> ttk.Frame:
+        card = ttk.Frame(self, style=style)
+        px = self._control_theme.px
+        card.grid(
+            row=row,
+            column=0,
+            sticky="nsew" if expand else "ew",
+            padx=self._gutter,
+            pady=(0, px(10)),
+        )
         return card
 
     def _heading(self, parent, text: str, row: int, columnspan: int = 1) -> None:
-        ctk.CTkLabel(
-            parent,
-            text=text,
-            anchor="w",
-            text_color=INK,
-            font=ctk.CTkFont(size=14, weight="bold"),
-        ).grid(
-            row=row, column=0, columnspan=columnspan, sticky="w", padx=14, pady=(6, 2)
+        px = self._control_theme.px
+        ttk.Label(parent, text=text, anchor="w", style="Heading.TLabel").grid(
+            row=row,
+            column=0,
+            columnspan=columnspan,
+            sticky="w",
+            padx=px(12),
+            pady=(px(8), px(4)),
         )
 
     def _add_option(self, parent, row, col, label, values, variable, name) -> None:
-        ctk.CTkLabel(parent, text=label, anchor="w", text_color=MUTED).grid(
-            row=row, column=col, sticky="w", padx=(14, 6), pady=6
+        px = self._control_theme.px
+        ttk.Label(parent, text=label, anchor="w", style="Muted.TLabel").grid(
+            row=row, column=col, sticky="w", padx=(px(12), px(8)), pady=px(4)
         )
         ttk.Combobox(
             parent,
@@ -454,8 +555,8 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             textvariable=variable,
             state="readonly",
             takefocus=True,
-            width=16,
-        ).grid(row=row, column=col + 1, sticky="ew", padx=(0, 14), pady=6)
+            width=14,
+        ).grid(row=row, column=col + 1, sticky="ew", padx=(0, px(12)), pady=px(4))
 
     # ------------------------------------------------------------ actions ---
     def _setup_drop_target(self) -> None:
@@ -476,17 +577,23 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             self._drop_error = f"{exc}: {cause}" if cause is not None else str(exc)
         self._reset_drop_feedback()
 
+    def _set_drop_tone(self, tone: str, text: str) -> None:
+        """Show the drop zone as idle, a valid drag hovering, or an error."""
+        if tone != self._drop_tone:
+            self._drop_tone = tone
+            self.input_card.configure(style=f"Drop{tone}.TFrame")
+        style = {"idle": "Hint", "hover": "HintHover", "error": "HintError"}[tone]
+        self.drop_hint.configure(text=text, style=f"{style}.TLabel")
+
     def _reset_drop_feedback(self) -> None:
-        self.input_card.configure(border_color=BLUE, fg_color=CARD_BG)
-        color = INK
+        tone = "idle"
         if self._running:
             text = t(
                 "Transcribing — you can drop another selection when this batch finishes."
             )
         elif self._input_error:
             text = self._input_error
-            color = CORAL
-            self.input_card.configure(border_color=CORAL)
+            tone = "error"
         elif not self._dnd_available:
             text = t("Drag and drop unavailable. Choose files with Files… or Folder….")
         elif self._input_files:
@@ -500,7 +607,7 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             text = t(
                 "Drag and drop audio/video files or folders anywhere in this window."
             )
-        self.drop_hint.configure(text=text, text_color=color)
+        self._set_drop_tone(tone, text)
 
     def _input_edited(self, *_args) -> None:
         # A manually entered path replaces a previous multi-file selection.
@@ -525,13 +632,17 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self._reset_drop_feedback()
         return True
 
+    def open_files(self, paths) -> bool:
+        """Select files passed by a file manager, exactly as if dropped here."""
+        if self._closing or self._running or not paths:
+            return False
+        return self._select_inputs([Path(p) for p in paths])
+
     def _drag_over(self, _event) -> str:
         if self._closing or self._running:
             return REFUSE_DROP
-        self.input_card.configure(border_color=GREEN, fg_color=CARD_SOFT)
-        self.drop_hint.configure(
-            text=t("Release to select audio/video files — then click Transcribe."),
-            text_color=GREEN,
+        self._set_drop_tone(
+            "hover", t("Release to select audio/video files — then click Transcribe.")
         )
         return COPY
 
@@ -552,26 +663,34 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             return REFUSE_DROP
         return COPY if self._select_inputs(paths) else REFUSE_DROP
 
+    # Choosers are asynchronous on Linux (desktop portal), so results arrive
+    # through callbacks; the window keeps repainting while one is open.
     def _browse_input(self) -> None:
-        paths = filedialog.askopenfilenames(
-            title=t("Select audio or video"), filetypes=_audio_filetypes()
+        def chosen(paths) -> None:
+            if paths and not (self._closing or self._running):
+                self._select_inputs([Path(p) for p in paths])
+
+        _dialogs.ask_open_files(
+            self, t("Select audio or video"), _audio_filetypes(), chosen
         )
-        if paths:
-            self._select_inputs([Path(p) for p in paths])
 
     def _browse_folder(self) -> None:
-        path = filedialog.askdirectory(title=t("Select a folder of audio/video files"))
-        if path:
-            # Keep a folder as a folder so its contents refresh at start time.
-            self.input_var.set(path)
+        def chosen(path) -> None:
+            if path and not (self._closing or self._running):
+                # Keep a folder as a folder so its contents refresh at start.
+                self.input_var.set(path)
+
+        _dialogs.ask_directory(self, t("Select a folder of audio/video files"), chosen)
 
     _collect_audio_files = staticmethod(collect_audio_files)
 
     def _browse_outdir(self) -> None:
-        path = filedialog.askdirectory(title=t("Select output folder"))
-        if path:
-            self.outdir_entry.delete(0, "end")
-            self.outdir_entry.insert(0, path)
+        def chosen(path) -> None:
+            if path and not self._closing:
+                self.outdir_entry.delete(0, "end")
+                self.outdir_entry.insert(0, path)
+
+        _dialogs.ask_directory(self, t("Select output folder"), chosen)
 
     def _start_transcription(self) -> None:
         if self._closing or self._running or (self._worker and self._worker.is_alive()):
@@ -725,6 +844,8 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         kind = event[0]
         if kind == "appearance":
             ctk.set_appearance_mode(event[1])
+        elif kind == "open":
+            self.open_files(event[1])
         elif kind == "progress":
             _, fraction, message = event
             if self._downloading and fraction > 0:
@@ -739,6 +860,8 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             self._on_file_done(event[1], event[2])
         elif kind == "batch_done":
             self._on_batch_done(event[1], event[2], event[3])
+        elif kind == "not_shown":
+            messagebox.showinfo(event[1], event[2])
         elif kind == "cancelled":
             if self._downloading:
                 self._downloading = False
@@ -766,6 +889,22 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             text = f"▸ {source.name}\n\n{text}"
         self._set_preview(text)
 
+    def _show_saved(self, written: "list[Path]", title: str, message: str) -> None:
+        """Select the new files in their folder, or list them in a message.
+
+        The message is for users who turned the folder off, and for desktops
+        where it cannot be opened.
+        """
+        if not self.open_folder_var.get():
+            messagebox.showinfo(title, message)
+            return
+
+        def done(shown: bool) -> None:
+            if not shown:
+                self._events.put(("not_shown", title, message))
+
+        show_files_later(written, done)
+
     def _on_batch_done(self, written: "list[Path]", errors: list, total: int) -> None:
         self._set_running(False)
         self.progress.set(1.0)
@@ -775,7 +914,8 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
             self._set_status(
                 t("Done. Saved: {files}", files=", ".join(p.name for p in written))
             )
-            messagebox.showinfo(
+            self._show_saved(
+                written,
                 t("Transcription complete"),
                 t("Saved files:\n{files}", files="\n".join(str(p) for p in written)),
             )
@@ -803,10 +943,14 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
                 saved=len(written),
             )
         ]
-        if errors:
-            lines.append("")
-            lines.append(t("Failed:"))
-            lines.extend(f"  • {src.name}: {msg}" for src, msg in errors)
+        if not errors:
+            self._show_saved(written, t("Batch complete"), "\n".join(lines))
+            return
+        lines.append("")
+        lines.append(t("Failed:"))
+        lines.extend(f"  • {src.name}: {msg}" for src, msg in errors)
+        if written and self.open_folder_var.get():
+            show_files_later(written)
         messagebox.showinfo(t("Batch complete"), "\n".join(lines))
 
     # -------------------------------------------------------------- state ---
@@ -881,8 +1025,15 @@ class TranscriberApp(ctk.CTk, TkinterDnD.DnDWrapper):
         super().destroy()
 
 
-def main() -> None:
+def main(argv=None) -> None:
+    """Open the window, selecting any files passed on the command line.
+
+    File managers start the app this way on Linux and in the Microsoft Store
+    edition. macOS sends an event instead (see ``TranscriberApp.__init__``).
+    """
+    args = sys.argv[1:] if argv is None else argv
     app = TranscriberApp()
+    app.open_files([arg for arg in args if not arg.startswith("-")])
     app.mainloop()
 
 

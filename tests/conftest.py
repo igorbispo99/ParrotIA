@@ -34,6 +34,15 @@ def _default_backend(monkeypatch):
     monkeypatch.setenv("PARROTIA_BACKEND", "faster-whisper")
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _temporary_settings(tmp_path_factory):
+    """Never read or change the developer's own preferences."""
+    path = tmp_path_factory.mktemp("settings") / "parrotia" / "settings.json"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("parrotia._settings.settings_path", lambda: path)
+        yield path
+
+
 @pytest.fixture(autouse=True)
 def _english_ui(monkeypatch):
     """Assert on English text regardless of the developer's system language."""

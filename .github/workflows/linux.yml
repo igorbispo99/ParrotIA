@@ -46,7 +46,7 @@ jobs:
       - name: Check runner tools and install Python build dependencies
         run: |
           sudo apt-get update -qq -o Acquire::Retries=3
-          sudo apt-get install -y binutils rpm xvfb xauth python3-tk desktop-file-utils
+          sudo apt-get install -y binutils rpm xvfb xauth python3-tk desktop-file-utils shared-mime-info libglib2.0-bin
           python -c "import tkinter; print('Tk', tkinter.TkVersion)"
           python -m pip install ".[linux-build]"
       - name: Build and smoke-test standalone app, then DEB and RPM packages
@@ -73,7 +73,12 @@ jobs:
           # apt still verifies them; no unrelated repository refresh is needed.
           sudo apt-get install -y ./dist/installer/*.deb
           test -f /usr/share/applications/parrotia.desktop
+          test -f /usr/share/kio/servicemenus/parrotia.desktop
+          test -f /usr/share/mime/packages/parrotia.xml
           test -f /usr/share/icons/hicolor/256x256/apps/parrotia.png
+          # Registered for Open With on audio and video files.
+          gio mime audio/mpeg | grep -F parrotia.desktop
+          gio mime video/mp4 | grep -F parrotia.desktop
           # Use the native launcher, not pip's earlier entry on setup-python's PATH.
           timeout 120s xvfb-run -a /usr/bin/parrotia-gui --smoke-test /tmp/parrotia-smoke.json
           cat /tmp/parrotia-smoke.json
@@ -81,11 +86,15 @@ jobs:
           test ! -e /opt/parrotia
           test ! -e /usr/bin/parrotia-gui
           test ! -e /usr/share/applications/parrotia.desktop
+          test ! -e /usr/share/kio/servicemenus/parrotia.desktop
+          test ! -e /usr/share/mime/packages/parrotia.xml
       - name: Install, run, and remove RPM in clean Fedora
         run: |
           docker run --rm -v "$PWD/dist/installer:/packages:ro" fedora:43 bash -euc '
             dnf install -y /packages/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth
             test -f /usr/share/applications/parrotia.desktop
+            test -f /usr/share/kio/servicemenus/parrotia.desktop
+            test -f /usr/share/mime/packages/parrotia.xml
             test -f /usr/share/icons/hicolor/256x256/apps/parrotia.png
             Xvfb :99 -screen 0 1024x768x24 &
             export DISPLAY=:99
@@ -96,4 +105,6 @@ jobs:
             test ! -e /opt/parrotia
             test ! -e /usr/bin/parrotia-gui
             test ! -e /usr/share/applications/parrotia.desktop
+            test ! -e /usr/share/kio/servicemenus/parrotia.desktop
+            test ! -e /usr/share/mime/packages/parrotia.xml
           '

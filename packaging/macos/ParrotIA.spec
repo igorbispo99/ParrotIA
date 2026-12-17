@@ -7,6 +7,8 @@ from PyInstaller.utils.hooks import collect_all, copy_metadata
 root = Path(SPECPATH).resolve().parents[1]
 import sys
 sys.path.insert(0, str(root / "src"))
+sys.path.insert(0, str(root / "packaging"))
+from filetypes import macos_document_types
 from parrotia import __version__
 from parrotia.i18n import UI_LANGUAGES
 
@@ -58,6 +60,7 @@ app = BUNDLE(
     version=__version__,
     info_plist={
         "CFBundleDisplayName": "ParrotIA",
+        "CFBundleDocumentTypes": macos_document_types(),
         "CFBundleLocalizations": list(UI_LANGUAGES),
         "CFBundleShortVersionString": __version__,
         "LSMinimumSystemVersion": "14.0",

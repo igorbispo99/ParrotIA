@@ -10,7 +10,7 @@ from tkinter import font, ttk
 
 import customtkinter as ctk
 
-from ._theme import BLUE, CARD_SOFT, CORAL, GREEN, INK, WINDOW_BG
+from ._theme import BLUE, CARD_SOFT, DANGER, INK, PRIMARY, WINDOW_BG
 
 
 def _elements(layout):
@@ -56,6 +56,10 @@ def check_control_appearance(app) -> dict:
                     "TCombobox",
                     "TCheckbutton",
                     "Vertical.TScrollbar",
+                    "Horizontal.TProgressbar",
+                    "Card.TFrame",
+                    "Hero.TFrame",
+                    "Badge.TLabel",
                 ):
                     if not any(
                         element.startswith("ParrotIA.")
@@ -64,8 +68,8 @@ def check_control_appearance(app) -> dict:
                         raise RuntimeError(f"Unstyled control layout: {name}")
                 for name, color in (
                     ("Button", BLUE),
-                    ("Primary", GREEN),
-                    ("Cancel", CORAL),
+                    ("Primary", PRIMARY),
+                    ("Cancel", DANGER),
                     ("Field", CARD_SOFT[index]),
                 ):
                     image = theme.images[name]

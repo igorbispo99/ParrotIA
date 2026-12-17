@@ -21,6 +21,7 @@ from parrotia.transcriber import (
     TranscriptionCancelled,
     TranscriptionResult,
     _is_cuda_error,
+    cuda_fallback_message,
     _resolve_compute_type,
 )
 
@@ -258,6 +259,50 @@ class TestTranscriber:
                 t.transcribe(str(silent_wav), model="tiny", device="cpu")
 
 
+class TestSnapCudaHint:
+    """Snap users without the CUDA component are told how to add it."""
+
+    SNAP_HINT = "sudo snap install parrotia+cuda"
+
+    def test_outside_the_snap_keeps_the_generic_message(self, monkeypatch):
+        monkeypatch.delenv("SNAP_NAME", raising=False)
+        assert cuda_fallback_message() == "GPU unavailable — falling back to CPU…"
+
+    def test_snap_without_component_names_the_install_command(self, monkeypatch):
+        monkeypatch.setenv("SNAP_NAME", "parrotia")
+        monkeypatch.setenv("PARROTIA_CUDA_COMPONENT", "")
+        assert self.SNAP_HINT in cuda_fallback_message()
+
+    def test_snap_with_component_reports_a_real_gpu_problem(self, monkeypatch):
+        monkeypatch.setenv("SNAP_NAME", "parrotia")
+        monkeypatch.setenv(
+            "PARROTIA_CUDA_COMPONENT", "/snap/parrotia/components/9/cuda"
+        )
+        assert cuda_fallback_message() == "GPU unavailable — falling back to CPU…"
+
+    @patch("parrotia.transcriber.WhisperModel", create=True)
+    def test_cuda_error_fallback_shows_the_hint(
+        self, MockWhisper, silent_wav, mock_whisper_model, monkeypatch
+    ):
+        monkeypatch.setenv("SNAP_NAME", "parrotia")
+        monkeypatch.delenv("PARROTIA_CUDA_COMPONENT", raising=False)
+
+        def fake_load(model, device, compute_type):
+            if device != "cpu":
+                raise RuntimeError("Cannot load libcublas.so.12")
+            return mock_whisper_model
+
+        messages = []
+        with patch.object(Transcriber, "_load_model", side_effect=fake_load):
+            Transcriber().transcribe(
+                str(silent_wav),
+                model="tiny",
+                device="cuda",
+                progress_callback=lambda _, message: messages.append(message),
+            )
+        assert any(self.SNAP_HINT in m for m in messages), messages
+
+
 requires_faster_whisper = pytest.mark.skipif(
     importlib.util.find_spec("faster_whisper") is None,
     reason="faster-whisper not installed (e.g. whisper.cpp-only Fedora build)",
@@ -307,6 +352,28 @@ class TestModelCache:
         assert len(call_args) == 2
         assert call_args[0] == ("tiny", "cuda", "float16")
         assert call_args[1] == ("tiny", "cpu", "int8")
+
+
+@requires_faster_whisper
+@patch("faster_whisper.WhisperModel")
+def test_quiet_load_fallback_is_reported(MockWhisper, silent_wav, mock_whisper_model):
+    """A GPU that fails while loading used to drop to the CPU without a word."""
+
+    def side_effect(model, device, compute_type):
+        if device != "cpu":
+            raise RuntimeError("no CUDA-capable device is detected")
+        return mock_whisper_model
+
+    MockWhisper.side_effect = side_effect
+    messages = []
+    with patch.object(Transcriber, "is_model_cached", return_value=True):
+        Transcriber().transcribe(
+            str(silent_wav),
+            model="tiny",
+            device="cuda",
+            progress_callback=lambda _, message: messages.append(message),
+        )
+    assert "GPU unavailable — falling back to CPU…" in messages
 
 
 @pytest.mark.skipif(

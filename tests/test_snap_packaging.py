@@ -141,6 +141,9 @@ def test_launcher_uses_persistent_cache_and_preserves_arguments(tmp_path, triple
         os.environ,
         SNAP=str(snap),
         SNAP_USER_COMMON=str(common),
+        SNAP_COMPONENTS=str(tmp_path / "no components"),
+        SNAP_LIBRARY_PATH="/var/lib/snapd/lib/gl",
+        PARROTIA_CUDA_COMPONENT="/inherited/must/be/cleared",
         LD_LIBRARY_PATH="/inherited/library",
         FONTCONFIG_FILE="/broken/host/fonts.conf",
         FONTCONFIG_PATH="/broken/host/fonts",
@@ -151,7 +154,7 @@ def test_launcher_uses_persistent_cache_and_preserves_arguments(tmp_path, triple
             str(ROOT / "snap/local/command-chain"),
             "/bin/sh",
             "-c",
-            'printf "%s\\n" "$HF_HUB_CACHE" "$HF_HUB_DISABLE_TELEMETRY" "$PYTHONNOUSERSITE" "$1" "$LD_LIBRARY_PATH" "$FONTCONFIG_FILE" "$FONTCONFIG_PATH"',
+            'printf "%s\\n" "$HF_HUB_CACHE" "$HF_HUB_DISABLE_TELEMETRY" "$PYTHONNOUSERSITE" "$1" "$LD_LIBRARY_PATH" "$FONTCONFIG_FILE" "$FONTCONFIG_PATH" "[$PARROTIA_CUDA_COMPONENT]"',
             "check",
             "audio with spaces.wav",
         ],
@@ -168,5 +171,82 @@ def test_launcher_uses_persistent_cache_and_preserves_arguments(tmp_path, triple
         f"{snap}/usr/lib:{native}:/inherited/library",
         f"{snap}/etc/fonts/parrotia.conf",
         f"{snap}/etc/fonts",
+        "[]",
     ]
     assert (common / "huggingface/hub").is_dir()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Run POSIX launcher checks on Linux")
+def test_launcher_adds_cuda_component_and_host_driver(tmp_path):
+    snap = tmp_path / "snap"
+    (snap / "usr/lib").mkdir(parents=True)
+    components = tmp_path / "components/42"
+    (components / "cuda/lib").mkdir(parents=True)
+    env = dict(
+        os.environ,
+        SNAP=str(snap),
+        SNAP_USER_COMMON=str(tmp_path / "common"),
+        SNAP_COMPONENTS=str(components),
+        SNAP_LIBRARY_PATH="/var/lib/snapd/lib/gl:/var/lib/snapd/lib/gl32",
+    )
+    env.pop("LD_LIBRARY_PATH", None)
+    result = subprocess.run(
+        [
+            "sh",
+            str(ROOT / "snap/local/command-chain"),
+            "/bin/sh",
+            "-c",
+            'printf "%s\\n" "$LD_LIBRARY_PATH" "$PARROTIA_CUDA_COMPONENT"',
+        ],
+        env=env,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert result.stdout.splitlines() == [
+        f"{snap}/usr/lib:{components}/cuda/lib"
+        ":/var/lib/snapd/lib/gl:/var/lib/snapd/lib/gl32",
+        f"{components}/cuda",
+    ]
+
+
+def test_cuda_component_matches_its_pinned_inputs():
+    yaml = pytest.importorskip("yaml")
+
+    project = yaml.safe_load((ROOT / "snap/snapcraft.yaml").read_text())
+    lock = json.loads((ROOT / "snap/cuda-sources.json").read_text())
+    component = project["components"]["cuda"]
+    assert component["type"] == "standard"
+    assert str(component["version"]) == lock["cublas_version"]
+    assert set(lock["platforms"]) == set(project["platforms"])
+    organize = project["parts"]["native-runtime"]["organize"]
+    assert set(organize.values()) == {"(component/cuda)/lib", "(component/cuda)/share"}
+    assert "-cuda-component" in project["parts"]["native-runtime"]["prime"]
+    for app in project["apps"].values():
+        assert "opengl" in app["plugs"]
+    versions = None
+    for name, platform in lock["platforms"].items():
+        packages = {p["name"]: p["version"] for p in platform["toolkit"]}
+        assert versions in (None, packages), name  # same toolkit everywhere
+        versions = packages
+        for package in platform["toolkit"]:
+            assert package["url"].startswith(
+                f"{lock['repository']}/{platform['repository_architecture']}/"
+            )
+            assert len(package["sha256"]) == 64
+        assert any(
+            p.startswith("cuda-nvcc-" + lock["cuda"].replace(".", "-"))
+            for p in packages
+        )
+        wheel = platform["cublas"]
+        assert wheel["name"].startswith(f"nvidia_cublas_cu12-{lock['cublas_version']}-")
+        assert wheel["url"].endswith("/" + wheel["name"])
+        assert len(wheel["sha256"]) == 64
+        assert platform["cuda_architectures"]
+    destinations = {
+        s["destination"]
+        for s in json.loads((ROOT / "snap/native-sources.json").read_text())["sources"]
+    }
+    assert {"ctranslate2/third_party/thrust", "ctranslate2/third_party/cutlass"} <= (
+        destinations
+    )

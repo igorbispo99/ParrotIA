@@ -109,6 +109,26 @@ class TestAppWidgets:
         finally:
             app._control_theme.refresh()
 
+    def test_window_has_no_python_drawn_widgets(self, app):
+        """Resizing must not run Python drawing code (it caused trails)."""
+        from tkinter import Canvas
+
+        def descendants(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from descendants(child)
+
+        assert not [w for w in descendants(app) if isinstance(w, Canvas)]
+
+    def test_desktop_scale_keeps_images_larger_than_their_borders(self, app):
+        theme = app._control_theme
+        for name, border in theme.borders.items():
+            if border:
+                image = theme.images[name]
+                left, top, right, bottom = border
+                assert left + right < image.width(), name
+                assert top + bottom < image.height(), name
+
     def test_packaged_logo_exists(self, app):
         assert app._logo is not None
 
@@ -176,7 +196,7 @@ class TestAppWidgets:
         import customtkinter as ctk
         from tkinter import ttk
 
-        from parrotia.app import CARD_SOFT, INK, WINDOW_BG
+        from parrotia._theme import CARD_SOFT, INK, WINDOW_BG
 
         previous = ctk.get_appearance_mode()
         try:
@@ -336,18 +356,20 @@ def test_native_library_and_real_tcl_event_dispatch(selection):
     assert result["tcl_dispatch"] == "ok"
 
 
-def test_drag_feedback_and_leave(selection):
-    from parrotia.app import BLUE, CARD_BG, CARD_SOFT, GREEN
+def drop_zone(app) -> str:
+    return str(app.input_card.cget("style"))
 
+
+def test_drag_feedback_and_leave(selection):
     app = selection
     assert "Drag and drop" in app.drop_hint.cget("text")
     assert app._drag_over(None) == "copy"
-    assert app.input_card.cget("border_color") == GREEN
-    assert app.input_card.cget("fg_color") == CARD_SOFT
+    assert drop_zone(app) == "Drophover.TFrame"
+    assert str(app.drop_hint.cget("style")) == "HintHover.TLabel"
     assert "Release" in app.drop_hint.cget("text")
     app._drag_leave(None)
-    assert app.input_card.cget("border_color") == BLUE
-    assert app.input_card.cget("fg_color") == CARD_BG
+    assert drop_zone(app) == "Dropidle.TFrame"
+    assert str(app.drop_hint.cget("style")) == "Hint.TLabel"
 
 
 def test_drop_preserves_paths_and_replaces_selection(selection, tmp_path):
@@ -363,9 +385,39 @@ def test_drop_preserves_paths_and_replaces_selection(selection, tmp_path):
     assert app.file_entry.get() == str(files[1])
 
 
-def test_invalid_drop_preserves_selection_and_reports_error(selection, tmp_path):
-    from parrotia.app import CORAL
+def test_file_manager_selection_behaves_like_a_drop(selection, tmp_path):
+    app = selection
+    files = [tmp_path / name for name in ("áudio {one}.wav", "视频 & two.MP4")]
+    for path in files:
+        path.touch()
+    assert app.open_files([str(path) for path in files])
+    assert app._input_files == tuple(files)
+    assert "2 files ready" in app.drop_hint.cget("text")
+    # Starting without files, or while busy, must not disturb the selection.
+    assert not app.open_files([])
+    app._running = True
+    try:
+        assert not app.open_files([str(files[0])])
+    finally:
+        app._running = False
+    assert app._input_files == tuple(files)
+    assert not app.open_files([str(tmp_path / "missing.wav")])
+    assert drop_zone(app) == "Droperror.TFrame"
 
+
+def test_finder_open_event_selects_files(selection, tmp_path):
+    app = selection
+    path = tmp_path / "gravação 1.m4a"
+    path.touch()
+    if sys.platform == "darwin":
+        app.tk.call("::tk::mac::OpenDocument", str(path))
+        app._handle_event(app._events.get_nowait())
+    else:
+        app._handle_event(("open", (str(path),)))
+    assert app._input_files == (path,)
+
+
+def test_invalid_drop_preserves_selection_and_reports_error(selection, tmp_path):
     app = selection
     valid = tmp_path / "valid.wav"
     invalid = tmp_path / "notes.txt"
@@ -375,9 +427,9 @@ def test_invalid_drop_preserves_selection_and_reports_error(selection, tmp_path)
     for paths in ((valid, invalid), (tmp_path / "missing.wav",), ()):
         assert drop(app, *paths) == "refuse_drop"
         assert app._input_files == (valid,)
-        assert app.input_card.cget("border_color") == CORAL
+        assert drop_zone(app) == "Droperror.TFrame"
         app._drag_leave(None)  # TkDnD sends leave after a refused drop, too.
-        assert app.input_card.cget("border_color") == CORAL
+        assert drop_zone(app) == "Droperror.TFrame"
     assert app._drop_files(SimpleNamespace(data="{broken")) == "refuse_drop"
     assert "Could not read" in app.drop_hint.cget("text")
 
@@ -399,16 +451,18 @@ def test_manual_entry_and_browse_replace_dropped_batch(
     drop(app, *files)
     app.input_var.set(str(files[0]))
     assert app._input_files == ()
-    monkeypatch.setattr("parrotia.app.filedialog.askopenfilenames", lambda **kw: ())
+    # Choosers deliver results through a callback (asynchronously on Linux).
+    monkeypatch.setattr("parrotia.app._dialogs.ask_open_files", lambda *a: a[-1]([]))
     app._browse_input()
     assert app.file_entry.get() == str(files[0])  # Cancel preserves selection.
     monkeypatch.setattr(
-        "parrotia.app.filedialog.askopenfilenames", lambda **kw: tuple(map(str, files))
+        "parrotia.app._dialogs.ask_open_files",
+        lambda *a: a[-1](list(map(str, files))),
     )
     app._browse_input()
     assert app._input_files == tuple(files)
     monkeypatch.setattr(
-        "parrotia.app.filedialog.askdirectory", lambda **kw: str(tmp_path)
+        "parrotia.app._dialogs.ask_directory", lambda *a: a[-1](str(tmp_path))
     )
     app._browse_folder()
     assert app._input_files == ()
@@ -485,6 +539,8 @@ def test_dropped_batch_transcribes_every_file_and_writes_outputs(
     monkeypatch.setattr("parrotia.app.Transcriber.is_model_cached", lambda *a: True)
     info = Mock()
     monkeypatch.setattr("parrotia.app.messagebox.showinfo", info)
+    shown = Mock()
+    monkeypatch.setattr("parrotia.app.show_files_later", shown)
     assert drop(app, *files) == "copy"
     app._start_transcription()
     app._worker.join(timeout=5)
@@ -500,7 +556,60 @@ def test_dropped_batch_transcribes_every_file_and_writes_outputs(
     assert "2/2 files transcribed" in app.status.get()
     for path in files:
         assert path.with_suffix(".txt").read_text(encoding="utf-8").strip()
+    # The folder opens with every output selected, instead of a pop-up.
+    written, done = shown.call_args.args
+    assert {p.with_suffix("") for p in written} == {p.with_suffix("") for p in files}
+    assert all(path.is_file() for path in written)
+    done(True)
+    app._drain_events()
+    info.assert_not_called()
+    done(False)  # no file manager: list the files as before
+    app._drain_events()
     info.assert_called_once()
+
+
+def test_opening_the_folder_can_be_turned_off(selection, tmp_path, monkeypatch):
+    from parrotia import _settings
+
+    app = selection
+    info, shown = Mock(), Mock()
+    monkeypatch.setattr("parrotia.app.messagebox.showinfo", info)
+    monkeypatch.setattr("parrotia.app.show_files_later", shown)
+    (checkbox,) = [
+        child
+        for frame in app.outdir_entry.master.winfo_children()
+        for child in frame.winfo_children()
+        if child.winfo_name() == "open_folder"
+    ]
+    assert app.open_folder_var.get() and _settings.get("open_folder")
+    saved = [tmp_path / "ok.txt"]
+    try:
+        checkbox.invoke()
+        assert not _settings.get("open_folder")  # remembered for next time
+        app._on_batch_done(saved, [], 1)
+        app._on_batch_done(saved, [], 2)
+        app._on_batch_done(saved, [(Path("bad.wav"), "Unreadable")], 2)
+        shown.assert_not_called()
+        assert info.call_count == 3
+        assert str(saved[0]) in info.call_args_list[0].args[1]
+    finally:
+        checkbox.invoke()
+    assert _settings.get("open_folder")
+    app._on_batch_done(saved, [], 1)
+    shown.assert_called_once()
+
+
+def test_failed_files_are_still_reported(selection, tmp_path, monkeypatch):
+    info, shown = Mock(), Mock()
+    monkeypatch.setattr("parrotia.app.messagebox.showinfo", info)
+    monkeypatch.setattr("parrotia.app.show_files_later", shown)
+    saved = [tmp_path / "ok.txt"]
+    selection._on_batch_done(saved, [(Path("bad.wav"), "Unreadable")], 2)
+    shown.assert_called_once_with(saved)
+    assert "bad.wav: Unreadable" in info.call_args.args[1]
+    shown.reset_mock()
+    selection._on_batch_done([], [(Path("bad.wav"), "Unreadable")], 1)
+    shown.assert_not_called()
 
 
 def test_deleted_selected_file_is_revalidated_at_start(

@@ -6,6 +6,9 @@ import sys
 import webbrowser
 from pathlib import Path
 
+# Reverse-DNS application ID shared by the desktop entry, icon and AppStream
+# metadata (packaging/linux/io.github.igorbispo99.ParrotIA.*).
+APP_ID = "io.github.igorbispo99.ParrotIA"
 PROJECT_URL = "https://github.com/igorbispo99/ParrotIA"
 PRIVACY_URL = f"{PROJECT_URL}/blob/main/docs/privacy.md"
 LICENSE_URL = f"{PROJECT_URL}/blob/main/LICENSE"
