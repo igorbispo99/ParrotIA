@@ -247,6 +247,7 @@ CLAUDE.md
 
 # Snap build output and versioned packaging inputs
 *.snap
+*.comp
 /parts/
 /stage/
 /prime/
@@ -257,6 +258,7 @@ CLAUDE.md
 !snap/licenses/SOURCES.md
 
 !snap/native-sources.json
+!snap/cuda-sources.json
 !snap/build-requirements.txt
 
 !snap/assets.json

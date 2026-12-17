@@ -99,6 +99,32 @@ jobs:
         env:
           SNAP_FILE: ${{ steps.snapcraft.outputs.snap }}
         run: bash snap/local/release-qa.sh
+      - name: Locate the CUDA component
+        id: component
+        run: |
+          set -- parrotia+cuda_*.comp
+          test "$#" -eq 1 && test -f "$1"
+          echo "path=$1" >> "$GITHUB_OUTPUT"
+      - name: Exercise the CUDA component without a GPU
+        env:
+          SNAP_FILE: ${{ steps.snapcraft.outputs.snap }}
+          COMPONENT_FILE: ${{ steps.component.outputs.path }}
+        run: |
+          # The plain Snap must not need cuBLAS; the component must provide it.
+          parrotia.check > dist/snap-review/cuda-absent.json
+          sudo snap remove --purge parrotia
+          sudo snap install --dangerous "$SNAP_FILE" "$COMPONENT_FILE"
+          ls -la /snap/parrotia/components/*/ | tee dist/snap-review/components.log
+          parrotia.check > dist/snap-review/cuda-present.json
+          python3 - dist/snap-review/cuda-absent.json dist/snap-review/cuda-present.json <<'PY'
+          import json, sys
+          absent, present = (json.load(open(p))["cuda"] for p in sys.argv[1:])
+          assert absent["ctranslate2_cuda_build"] and absent["component"] is None, absent
+          assert present["component"] and present["cublas"].startswith("12.8"), present
+          assert present["devices"] == 0, present  # hosted runners have no GPU
+          PY
+          # The extra library path must not disturb CPU inference.
+          timeout 600s parrotia.check --model tiny
       - name: Preserve release QA evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -111,6 +137,13 @@ jobs:
         with:
           name: parrotia-snap-${{ matrix.arch }}
           path: ${{ steps.snapcraft.outputs.snap }}
+          if-no-files-found: error
+      - name: Preserve CUDA component for review
+        if: ${{ always() && steps.component.outputs.path != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: parrotia-snap-cuda-${{ matrix.arch }}
+          path: ${{ steps.component.outputs.path }}
           if-no-files-found: error
       - name: Remove test installation
         if: always()

@@ -68,6 +68,7 @@ MESSAGES = {
     "Loading model '{model}'…": "'{model}' modeli yükleniyor…",
     "Transcribing…": "Yazıya dökülüyor…",
     "GPU unavailable — falling back to CPU…": "GPU kullanılamıyor — CPU'ya geçiliyor…",
+    "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…": "GPU desteği yüklü değil (sudo snap install parrotia+cuda) — CPU kullanılıyor…",
     "Downloading model '{model}' — {percent}% of {size}…": "'{model}' modeli indiriliyor — {size} içinde %{percent}…",
     "Local processing": "Yerel işleme",
     "Private audio": "Gizli ses",

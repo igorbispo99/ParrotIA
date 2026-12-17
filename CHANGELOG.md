@@ -9,13 +9,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - Right-click audio or video files and choose **Open With → ParrotIA** on Linux
   (DEB, RPM), macOS and the Microsoft Store edition. The files are selected as if
-  dropped in the window, and your media player stays the default. The Windows installer keeps its one-click
-  **Transcribe on Parrot** action, and the DEB and RPM packages add the same
-  action to KDE's Dolphin.
+  dropped in the window, and your media player stays the default. The Windows
+  installer keeps its one-click **Transcribe on Parrot** action, and the DEB
+  and RPM packages add the same action to KDE's Dolphin.
 - When a transcription finishes, the output folder opens with the new files
   selected (GNOME Files and the Snap can select only one). Untick
-  **Open folder when finished** to turn it off; the choice is remembered. This replaces the "Saved files" pop-up, which now appears only if this
-  is turned off, the folder cannot be opened or some files failed.
+  **Open folder when finished** to turn it off; the choice is remembered. This
+  replaces the "Saved files" pop-up, which now appears only if this is turned
+  off, the folder cannot be opened or some files failed.
+- NVIDIA GPU transcription in the Snap. The Snap's CTranslate2 is now built for
+  CUDA, and the optional `parrotia+cuda` component (about 550 MB) supplies cuBLAS,
+  so CPU-only installs stay small. Install it with
+  `sudo snap install parrotia+cuda`. Choosing `cuda` previously ran on the CPU
+  without saying so.
+- `parrotia.check` reports CUDA readiness and checks GPU inference with
+  `--model tiny --device cuda`.
 
 ### Changed
 - Rebuild the desktop and Explorer windows from native ttk widgets with
@@ -40,6 +48,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   image across them. Tk copies images slowly on macOS, so this halves the
   time each resize step takes there (about 92 ms to 46 ms for the main
   window); the window looks the same, pixel for pixel.
+- When a requested GPU cannot load a model and ParrotIA uses the CPU, the
+  status line says so. Inside the Snap without the CUDA component, it shows the
+  install command.
 
 ### Fixed
 - Match the UI to the desktop scale on scaled Linux (X11/Xwayland) desktops.

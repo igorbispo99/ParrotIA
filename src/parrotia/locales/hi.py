@@ -68,6 +68,7 @@ MESSAGES = {
     "Loading model '{model}'…": "मॉडल '{model}' लोड हो रहा है…",
     "Transcribing…": "ट्रांसक्राइब हो रहा है…",
     "GPU unavailable — falling back to CPU…": "GPU उपलब्ध नहीं — CPU पर स्विच किया जा रहा है…",
+    "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…": "GPU सपोर्ट इंस्टॉल नहीं है (sudo snap install parrotia+cuda) — CPU का उपयोग किया जा रहा है…",
     "Downloading model '{model}' — {percent}% of {size}…": "मॉडल '{model}' डाउनलोड हो रहा है — {size} का {percent}%…",
     "Local processing": "स्थानीय प्रोसेसिंग",
     "Private audio": "निजी ऑडियो",

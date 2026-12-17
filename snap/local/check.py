@@ -256,10 +256,52 @@ def provenance() -> dict:
     }
 
 
+def cuda_status() -> dict:
+    """GPU readiness without needing a GPU: build flags, component and cuBLAS."""
+    import ctranslate2
+
+    docs = Path(os.environ["SNAP"]) / "share/doc/parrotia/native"
+    flags = set((docs / "ctranslate2-CMakeCache.txt").read_text().splitlines())
+    for flag in (
+        "WITH_CUDA:BOOL=ON",
+        "CUDA_DYNAMIC_LOADING:BOOL=ON",
+        "WITH_CUDNN:BOOL=OFF",
+    ):
+        assert flag in flags, f"CTranslate2 not built with {flag}"
+    component = os.environ.get("PARROTIA_CUDA_COMPONENT") or None
+    status = {
+        "ctranslate2_cuda_build": True,
+        "component": component,
+        "devices": ctranslate2.get_cuda_device_count(),
+    }
+    if component:
+        notices = Path(component) / "share/doc/parrotia-cuda"
+        assert (notices / "NVIDIA-CUDA-EULA.txt").is_file(), notices
+        expected = json.loads((notices / "cuda-sources.json").read_text())
+        # Resolved through LD_LIBRARY_PATH, as CTranslate2 itself loads it.
+        cublas = ctypes.CDLL("libcublas.so.12")
+        version = []
+        for prop in range(3):  # major, minor, patch
+            value = ctypes.c_int()
+            assert cublas.cublasGetProperty(prop, ctypes.byref(value)) == 0, prop
+            version.append(value.value)
+        status["cublas"] = ".".join(map(str, version))
+        assert expected["cublas_version"].split(".")[:2] == [
+            str(v) for v in version[:2]
+        ], (expected["cublas_version"], version)
+    return status
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gui", action="store_true", help="Also construct the GUI")
     parser.add_argument("--model", help="Download/load a model and transcribe silence")
+    parser.add_argument(
+        "--device",
+        choices=["cpu", "cuda"],
+        default="cpu",
+        help="Device for --model; cuda requires the parrotia+cuda component",
+    )
     parser.add_argument(
         "--exercise-desktop", type=Path, help="Use the isolated QA portal"
     )
@@ -298,6 +340,7 @@ def main() -> None:
         "model_cache": str(cache),
     }
     report["native_provenance"] = provenance()
+    report["cuda"] = cuda_status()
     if args.exercise_desktop:
         report["desktop"] = exercise_desktop(args.exercise_desktop)
     if args.exercise_gui:
@@ -319,10 +362,23 @@ def main() -> None:
     if args.model:
         from faster_whisper import WhisperModel
 
-        model = WhisperModel(args.model, device="cpu", compute_type="int8")
+        if args.device == "cuda":
+            if not report["cuda"]["component"]:
+                raise SystemExit("Install GPU support: sudo snap install parrotia+cuda")
+            if not report["cuda"]["devices"]:
+                raise SystemExit(
+                    "No NVIDIA GPU is visible. Check the host driver (nvidia-smi) "
+                    "and: snap connections parrotia | grep opengl"
+                )
+            compute = "auto"
+        else:
+            compute = "int8"
+        # No CPU fallback here: this must prove the requested device works.
+        model = WhisperModel(args.model, device=args.device, compute_type=compute)
         audio.seek(0)
         segments, _ = model.transcribe(audio, vad_filter=False)
         report["transcribed_segments"] = len(list(segments))
+        report["device"] = args.device
     print(json.dumps(report, indent=2))
 
 

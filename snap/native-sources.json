@@ -48,6 +48,18 @@
       "url": "https://codeload.github.com/pytorch/cpuinfo/tar.gz/082deffc80ce517f81dc2f3aebe6ba671fcd09c9",
       "sha256": "4379348ec3127b37e854a0a66f85ea1d3c606e5f3a6dce235dc9c69ce663c026",
       "destination": "ctranslate2/third_party/ruy/third_party/cpuinfo"
+    },
+    {
+      "name": "cccl-b5fe509f.tar.gz",
+      "url": "https://codeload.github.com/NVIDIA/cccl/tar.gz/b5fe509fd11a925f90d6495176707cc1184eed9d",
+      "sha256": "668fe16c9ac38924923495dedab104d45316699e039f7afb964204615901fa19",
+      "destination": "ctranslate2/third_party/thrust"
+    },
+    {
+      "name": "cutlass-bbe579a9.tar.gz",
+      "url": "https://codeload.github.com/NVIDIA/cutlass/tar.gz/bbe579a9e3beb6ea6626d9227ec32d0dae119a49",
+      "sha256": "9fa1da6be3d2d9207b801d5768cbced59c202444a8c84b82325b0670f47f9d48",
+      "destination": "ctranslate2/third_party/cutlass"
     }
   ],
   "versions": {
