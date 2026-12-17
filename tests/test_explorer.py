@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import os
 import queue
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -148,7 +148,6 @@ def test_cancel_stops_batch_without_writing(tmp_path, during_transcription):
     assert not list(tmp_path.glob("*.txt"))
 
 
-@pytest.mark.skipif(os.name != "nt", reason="Windows byte-range locking")
 def test_owner_lock_excludes_other_instances_and_can_be_reacquired(tmp_path):
     first = _FileLock(tmp_path / "lock")
     second = _FileLock(tmp_path / "lock")
@@ -162,9 +161,12 @@ def test_owner_lock_excludes_other_instances_and_can_be_reacquired(tmp_path):
         second.release()
 
 
-@pytest.mark.skipif(os.name != "nt", reason="Windows Explorer entry point")
+@pytest.mark.skipif(
+    sys.platform not in ("win32", "linux"), reason="Windows and Linux entry point"
+)
 def test_explorer_invocations_join_one_owner(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
     first = str(tmp_path / "a & b.mp4")
     second = str(tmp_path / "vídeo.wav")
     received = []

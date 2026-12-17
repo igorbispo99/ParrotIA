@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Right-click audio or video files and choose **Open With → ParrotIA** on Linux
+  (DEB, RPM), macOS and the Microsoft Store edition. The files are selected as if
+  dropped in the window, and your media player stays the default. The Windows installer keeps its one-click
+  **Transcribe on Parrot** action, and the DEB and RPM packages add the same
+  action to KDE's Dolphin.
+
 ### Changed
 - Rebuild the desktop and Explorer windows from native ttk widgets with
   pre-rendered, opaque 9-slice images. Tk now stretches every card, button,

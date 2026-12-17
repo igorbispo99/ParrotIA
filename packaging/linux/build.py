@@ -45,6 +45,19 @@ def stage_package(bundle: Path, stage: Path) -> None:
     applications = stage / "usr/share/applications"
     applications.mkdir(parents=True)
     shutil.copy2(ROOT / "packaging/linux/parrotia.desktop", applications)
+    # Lets file managers offer "Open With" without outranking media players.
+    mime_packages = stage / "usr/share/mime/packages"
+    mime_packages.mkdir(parents=True)
+    shutil.copy2(
+        ROOT / "packaging/linux/parrotia-mime.xml", mime_packages / "parrotia.xml"
+    )
+    # Dolphin's one-click right-click action.
+    service_menus = stage / "usr/share/kio/servicemenus"
+    service_menus.mkdir(parents=True)
+    shutil.copy2(
+        ROOT / "packaging/linux/parrotia-servicemenu.desktop",
+        service_menus / "parrotia.desktop",
+    )
     icons = stage / "usr/share/icons/hicolor/256x256/apps"
     icons.mkdir(parents=True)
     shutil.copy2(ROOT / "src/parrotia/assets/parrotia.png", icons)
@@ -117,6 +130,8 @@ def build_rpm(stage: Path, output: Path, work: Path, architecture: str) -> None:
         "%files\n%defattr(-,root,root,-)\n"
         "/opt/parrotia\n/usr/bin/parrotia-gui\n"
         "/usr/share/applications/parrotia.desktop\n"
+        "/usr/share/kio/servicemenus/parrotia.desktop\n"
+        "/usr/share/mime/packages/parrotia.xml\n"
         "/usr/share/icons/hicolor/256x256/apps/parrotia.png\n"
         "%doc /usr/share/doc/parrotia\n",
         encoding="utf-8",
