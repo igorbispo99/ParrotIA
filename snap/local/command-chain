@@ -16,16 +16,11 @@ for directory in "$SNAP"/usr/lib/*-linux-gnu; do
         native_libraries="$native_libraries:$directory"
     fi
 done
-# GPU use needs the optional component's cuBLAS and the host NVIDIA driver,
-# which snapd exposes under SNAP_LIBRARY_PATH (the opengl plug grants access).
-components="${SNAP_COMPONENTS:-/snap/${SNAP_INSTANCE_NAME:-parrotia}/components/${SNAP_REVISION:-current}}"
-PARROTIA_CUDA_COMPONENT=""
-if [ -d "$components/cuda/lib" ]; then
-    PARROTIA_CUDA_COMPONENT="$components/cuda"
-    native_libraries="$native_libraries:$PARROTIA_CUDA_COMPONENT/lib"
-    native_libraries="$native_libraries:${SNAP_LIBRARY_PATH:-/var/lib/snapd/lib/gl}"
-fi
-export PARROTIA_CUDA_COMPONENT
+# GPU use needs the bundled cuBLAS and the host NVIDIA driver, which snapd
+# exposes under SNAP_LIBRARY_PATH (the opengl plug grants access). CTranslate2
+# loads them only when the cuda device is chosen.
+native_libraries="$native_libraries:$SNAP/lib/cuda"
+native_libraries="$native_libraries:${SNAP_LIBRARY_PATH:-/var/lib/snapd/lib/gl}"
 export LD_LIBRARY_PATH="$native_libraries${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export XDG_CACHE_HOME="$SNAP_USER_COMMON/cache"
 export FONTCONFIG_PATH="$SNAP/etc/fonts"

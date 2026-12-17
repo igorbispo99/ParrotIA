@@ -1,7 +1,7 @@
 # ParrotIA Snap
 
 Status: stable-grade package for amd64 and arm64 on core24. Strict confinement, CPU inference,
-and NVIDIA GPU inference through the optional `cuda` component (see below).
+and NVIDIA GPU inference with the bundled cuBLAS (see below).
 CI builds the snap but never uploads it; store uploads are done manually with `snapcraft upload`.
 The snap version follows `parrotia.__version__` (currently 1.7.1). The snap bundles
 faster-whisper, so it uses the default backend; the whisper.cpp backend is used only
@@ -95,22 +95,24 @@ The GUI uses X11/XWayland, so native Wayland-only sessions need XWayland availab
 The `opengl` plug (auto-connected) gives access to the NVIDIA device nodes and
 to the host driver that snapd exposes; it is used only for CUDA.
 
-## NVIDIA CUDA component
+## NVIDIA CUDA
 
 This is experimental: it has not been tested on a real GPU yet.
 
-GPU support is the optional `cuda` component, so CPU-only installs stay at their
-usual size. Users add it with `sudo snap install parrotia+cuda` (about 550 MB) and
-remove it with `sudo snap remove parrotia+cuda`. It contains only cuBLAS and
-cuBLASLt 12.8.4.1, copied unmodified from NVIDIA's hash-pinned
-`nvidia-cublas-cu12` wheel, plus NVIDIA's CUDA EULA and the pinned input list. Its
-Snap Store version is the cuBLAS version. CTranslate2's GPU Conv1D needs no
-cuDNN, which keeps the component well below the 1.2 GB that cuDNN would add.
+The Snap includes cuBLAS and cuBLASLt 12.8.4.1 in `lib/cuda/`, copied unmodified
+from NVIDIA's hash-pinned `nvidia-cublas-cu12` wheel, with NVIDIA's CUDA EULA and
+the pinned input list in `share/doc/parrotia-cuda/`. They add about 550 MB.
+CTranslate2 loads them only when the `cuda` device is used, so CPU inference
+never touches them. CTranslate2's GPU Conv1D needs no cuDNN, which saves the
+1.2 GB that cuDNN would add.
 
-When the component is installed, the launcher adds its `lib/` directory and
-snapd's host-driver directory (`SNAP_LIBRARY_PATH`) to `LD_LIBRARY_PATH` and sets
-`PARROTIA_CUDA_COMPONENT`. Without it, a request for the `cuda` device runs on the
-CPU and the status line names the install command.
+They were meant to ship as an optional `cuda` component, so CPU-only installs
+stay small, but the Snap Store has not enabled components for `parrotia`. If it
+does, they can move back into a component.
+
+The launcher adds `lib/cuda/` and snapd's host-driver directory
+(`SNAP_LIBRARY_PATH`) to `LD_LIBRARY_PATH`. If the GPU cannot be used, a request
+for the `cuda` device runs on the CPU and the status line says so.
 
 `snap/cuda-sources.json` pins, per architecture, the CUDA 12.8 compiler packages
 from NVIDIA's signed Ubuntu 24.04 repository (`x86_64` and `sbsa`) by SHA-256, and
@@ -125,10 +127,9 @@ Kernels are compiled for compute capability 6.1–12.0 on amd64 (GeForce GTX 10
 series and newer) and 7.5–12.0 on arm64 servers (including Grace and DGX Spark),
 with PTX for newer GPUs. CUDA 12.8 binaries run on host drivers 525 and newer;
 Blackwell GPUs need 570 or newer. Jetson boards use a different driver stack and
-are not supported. Hosted CI has no GPU. It checks that the plain Snap works
-without cuBLAS, that the component loads cuBLAS 12.8, and that CPU inference still
-works with the component installed. On a machine with a GPU, check real inference
-with:
+are not supported. Hosted CI has no GPU. It checks that the bundled cuBLAS 12.8
+loads and that CPU inference works with it on the library path. On a machine
+with a GPU, check real inference with:
 
 ```sh
 parrotia.check --model tiny --device cuda
@@ -163,7 +164,7 @@ configuration. Screenshots and reports are retained alongside the package QA.
 parrotia.check                  # WAV decode, VAD, CPU and cache; no model download
 parrotia.check --gui            # also constructs/destroys the real GUI
 parrotia.check --model tiny     # explicit model download and CPU inference on silence
-parrotia.check --model tiny --device cuda  # GPU inference; needs parrotia+cuda and a GPU
+parrotia.check --model tiny --device cuda  # GPU inference; needs an NVIDIA GPU
 HF_HUB_OFFLINE=1 parrotia.check --model tiny
 ```
 
@@ -192,7 +193,7 @@ Wheel-provided license/notice files are preserved under
 files where staged. This generated inventory is evidence, not legal clearance.
 NVIDIA's CUDA EULA, which covers the static CUDA runtime inside `libctranslate2`
 and the cuBLAS libraries, is at `share/doc/parrotia/native/notices/nvidia-cuda/`
-in the Snap and `share/doc/parrotia-cuda/` in the `cuda` component.
+and `share/doc/parrotia-cuda/` in the Snap.
 
 The native source archives accompany the binary in the same downloadable Snap.
 For example, copy them from `/snap/parrotia/current/share/doc/parrotia/native/`
@@ -221,10 +222,10 @@ Once installed-package QA and the license/source gates pass:
 2. `parrotia` is reserved by the owner (publisher `igorbispo`, confirmed in the dashboard).
 3. After the first revision unlocks the listing editor, fill in the listing with the recipe description, icon, Linux screenshots,
    source/support links, first-model download/storage needs and CPU support.
-4. Log in with `snapcraft login`, then upload the reviewed artifact to edge
-   together with its component from the same build (the Store requires every
-   declared component):
-   `snapcraft upload --release=latest/edge <artifact.snap> --component cuda=<parrotia+cuda_12.8.4.1.comp>`.
+4. Log in with `snapcraft login` (or, where there is no keyring, export a
+   login limited to `parrotia` with `snapcraft export-login` and pass it in
+   `SNAPCRAFT_STORE_CREDENTIALS`), then upload the reviewed artifact to edge:
+   `snapcraft upload --release=latest/edge <artifact.snap>`.
 5. Resolve review findings and install from edge on a separate machine. After QA,
    change to `grade: stable`, build/retest that candidate, and upload/promote its
    exact reviewed revision through candidate to stable. Do not promote an older

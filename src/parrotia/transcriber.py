@@ -273,17 +273,7 @@ _CUDA_ERROR_HINTS = ("cublas", "cudnn", "cuda", "cannot be loaded", "libcu", "gp
 
 
 def cuda_fallback_message() -> str:
-    """Status text shown when a GPU request has to run on the CPU instead.
-
-    Inside the Snap, CUDA needs the optional ``cuda`` component; the launcher
-    sets ``PARROTIA_CUDA_COMPONENT`` only when it is installed.
-    """
-    if os.environ.get("SNAP_NAME") == "parrotia" and not os.environ.get(
-        "PARROTIA_CUDA_COMPONENT"
-    ):
-        return t(
-            "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…"
-        )
+    """Status text shown when a GPU request has to run on the CPU instead."""
     return t("GPU unavailable — falling back to CPU…")
 
 
