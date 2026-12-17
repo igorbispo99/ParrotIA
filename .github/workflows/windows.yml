@@ -93,7 +93,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-parrotia-setup
-          path: dist/installer/*-setup.exe
+          path: dist/installer/*-x64-setup.exe
           if-no-files-found: error
       - name: Sign installer
         if: steps.signing.outputs.enabled == 'true'
@@ -115,7 +115,7 @@ jobs:
         if: steps.signing.outputs.enabled == 'true'
         shell: pwsh
         run: |
-          $signed = Get-ChildItem build/signed/installer -Filter '*-setup.exe' | Select-Object -First 1
+          $signed = Get-ChildItem build/signed/installer -Filter '*-x64-setup.exe' | Select-Object -First 1
           if (-not $signed) { throw 'SignPath returned no installer.' }
           Copy-Item $signed.FullName "dist/installer/$($signed.Name)" -Force
           $signature = Get-AuthenticodeSignature "dist/installer/$($signed.Name)"
@@ -124,8 +124,26 @@ jobs:
       - name: Verify shortcuts, Explorer registration, and uninstall
         shell: pwsh
         run: |
-          $installer = (Get-ChildItem dist/installer/*-setup.exe).FullName
+          $installer = (Get-ChildItem dist/installer/*-x64-setup.exe).FullName
           ./packaging/windows/test-installer.ps1 -Installer $installer
+      - name: Cache NVIDIA cuBLAS wheel
+        uses: actions/cache@v4
+        with:
+          path: build/cuda-cache
+          key: cuda-windows-${{ hashFiles('packaging/cuda-sources.json') }}
+      # The GPU edition adds NVIDIA cuBLAS to the same (signed) app. It is not
+      # submitted for signing: SignPath Foundation signs no proprietary components.
+      # --cuda checks the bundled CTranslate2 (cuBLAS by name, no cuDNN) and runs
+      # the frozen app's --check-cuda, which needs no GPU.
+      - name: Build the GPU edition installer
+        run: python packaging/windows/build.py --installer-only --cuda
+      - name: Verify the GPU edition and switching back to the CPU edition
+        shell: pwsh
+        run: |
+          $cuda = (Get-ChildItem dist/installer/*-x64-cuda-setup.exe).FullName
+          $cpu = (Get-ChildItem dist/installer/*-x64-setup.exe).FullName
+          ./packaging/windows/test-installer.ps1 -Installer $cuda -Cuda -ThenCpuInstaller $cpu
+          Get-ChildItem dist/installer | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer

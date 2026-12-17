@@ -1,4 +1,10 @@
-param([Parameter(Mandatory = $true)][string]$Installer)
+# -Cuda checks the GPU edition: the installed app must load its bundled cuBLAS.
+# -ThenCpuInstaller installs the CPU edition over it, which must remove cuBLAS.
+param(
+    [Parameter(Mandatory = $true)][string]$Installer,
+    [switch]$Cuda,
+    [string]$ThenCpuInstaller
+)
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $installerPath = (Resolve-Path -LiteralPath $Installer).Path
@@ -51,6 +57,35 @@ try {
     if ($smoke.ExitCode -ne 0) { throw "Installed app failed its smoke test" }
     $data = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
     if ($data.samples -ne 1600) { throw "Installed app did not decode audio correctly" }
+    $cudaDir = Join-Path $installPath "cuda"
+    if ($Cuda) {
+        $cudaReport = Join-Path $testRoot "installed-check-cuda.json"
+        $check = Start-Process -FilePath $installedExe -ArgumentList @(
+            "--check-cuda", ('"' + $cudaReport + '"')
+        ) -WindowStyle Hidden -Wait -PassThru
+        if ($check.ExitCode -ne 0) {
+            throw "Installed GPU edition failed --check-cuda: $(Get-Content -LiteralPath $cudaReport -Raw -ErrorAction SilentlyContinue)"
+        }
+        $cudaData = Get-Content -LiteralPath $cudaReport -Raw | ConvertFrom-Json
+        if (-not $cudaData.bundled) { throw "Installed app did not load its bundled cuBLAS: $($cudaData | ConvertTo-Json -Compress)" }
+        Write-Output "Installed GPU edition loads cuBLAS $($cudaData.cublas) from $($cudaData.directory)"
+    } elseif (Test-Path -LiteralPath $cudaDir) {
+        throw "The CPU edition installed a cuda folder"
+    }
+    if ($ThenCpuInstaller) {
+        $switch = Start-Process -FilePath (Resolve-Path -LiteralPath $ThenCpuInstaller).Path -ArgumentList @(
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-",
+            ('/DIR="' + $installPath + '"'), "/TASKS=desktopicon,explorer",
+            ('/LOG="' + (Join-Path $testRoot "switch.log") + '"')
+        ) -WindowStyle Hidden -Wait -PassThru
+        if ($switch.ExitCode -ne 0) { throw "CPU edition failed to replace the GPU edition: $($switch.ExitCode)" }
+        if (Test-Path -LiteralPath $cudaDir) { throw "Replacing the GPU edition left its cuda folder behind" }
+        $smoke = Start-Process -FilePath $installedExe -ArgumentList @(
+            "--smoke-test", ('"' + $report + '"')
+        ) -WindowStyle Hidden -Wait -PassThru
+        if ($smoke.ExitCode -ne 0) { throw "The CPU edition failed its smoke test after replacing the GPU edition" }
+        Write-Output "The CPU edition replaced the GPU edition in place and removed cuBLAS."
+    }
 } catch {
     $verificationFailure = $_
 } finally {

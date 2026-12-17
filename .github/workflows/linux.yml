@@ -28,14 +28,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # amd64 also builds the parrotia-cuda GPU edition (NVIDIA cuBLAS).
           - os: ubuntu-22.04
             arch: amd64
             rpm-arch: x86_64
             python-arch: x64
+            cuda: true
+          # The ARM64 CTranslate2 wheel has no CUDA, so there is no GPU edition.
           - os: ubuntu-22.04-arm
             arch: arm64
             rpm-arch: aarch64
             python-arch: arm64
+            cuda: false
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -49,17 +53,30 @@ jobs:
           sudo apt-get install -y binutils rpm xvfb xauth python3-tk desktop-file-utils shared-mime-info libglib2.0-bin
           python -c "import tkinter; print('Tk', tkinter.TkVersion)"
           python -m pip install ".[linux-build]"
+      - name: Cache NVIDIA cuBLAS wheel
+        if: matrix.cuda
+        uses: actions/cache@v4
+        with:
+          path: build/cuda-cache
+          key: cuda-linux-${{ hashFiles('packaging/cuda-sources.json') }}
+      # --cuda checks the bundled CTranslate2 (cuBLAS by name, no cuDNN) and runs
+      # the frozen app's --check-cuda, which needs no GPU.
       - name: Build and smoke-test standalone app, then DEB and RPM packages
-        run: xvfb-run -a python packaging/linux/build.py
+        run: xvfb-run -a python packaging/linux/build.py ${{ matrix.cuda && '--cuda' || '' }}
       - name: Validate desktop entry and package metadata
         run: |
           if command -v desktop-file-validate >/dev/null; then
             desktop-file-validate packaging/linux/parrotia.desktop
           fi
-          test "$(dpkg-deb -f dist/installer/*.deb Architecture)" = "${{ matrix.arch }}"
-          test "$(rpm -qp --qf '%{ARCH}' dist/installer/*.rpm)" = "${{ matrix.rpm-arch }}"
-          dpkg-deb --info dist/installer/*.deb
-          rpm -qip dist/installer/*.rpm
+          for deb in dist/installer/*.deb; do
+            test "$(dpkg-deb -f "$deb" Architecture)" = "${{ matrix.arch }}"
+            dpkg-deb --info "$deb"
+          done
+          for rpm in dist/installer/*.rpm; do
+            test "$(rpm -qp --qf '%{ARCH}' "$rpm")" = "${{ matrix.rpm-arch }}"
+            rpm -qip "$rpm"
+          done
+          ls -l dist/installer
       - uses: actions/upload-artifact@v4
         with:
           name: linux-installers-${{ matrix.arch }}
@@ -71,7 +88,7 @@ jobs:
         run: |
           # All declared desktop dependencies are present on this hosted image.
           # apt still verifies them; no unrelated repository refresh is needed.
-          sudo apt-get install -y ./dist/installer/*.deb
+          sudo apt-get install -y ./dist/installer/parrotia_*.deb
           test -f /usr/share/applications/parrotia.desktop
           test -f /usr/share/kio/servicemenus/parrotia.desktop
           test -f /usr/share/mime/packages/parrotia.xml
@@ -91,7 +108,7 @@ jobs:
       - name: Install, run, and remove RPM in clean Fedora
         run: |
           docker run --rm -v "$PWD/dist/installer:/packages:ro" fedora:43 bash -euc '
-            dnf install -y /packages/*.rpm xorg-x11-server-Xvfb xorg-x11-xauth
+            dnf install -y /packages/parrotia-[0-9]*.rpm xorg-x11-server-Xvfb xorg-x11-xauth
             test -f /usr/share/applications/parrotia.desktop
             test -f /usr/share/kio/servicemenus/parrotia.desktop
             test -f /usr/share/mime/packages/parrotia.xml
@@ -107,4 +124,36 @@ jobs:
             test ! -e /usr/share/applications/parrotia.desktop
             test ! -e /usr/share/kio/servicemenus/parrotia.desktop
             test ! -e /usr/share/mime/packages/parrotia.xml
+          '
+      - name: Swap DEB editions and check the GPU edition's cuBLAS
+        if: matrix.cuda
+        run: |
+          sudo apt-get install -y ./dist/installer/parrotia_*.deb
+          # Installing the GPU edition replaces the CPU edition in place.
+          sudo apt-get install -y ./dist/installer/parrotia-cuda_*.deb
+          test "$(dpkg-query -W -f '${Status}' parrotia 2>/dev/null || true)" != "install ok installed"
+          test -f /opt/parrotia/cuda/libcublas.so.12
+          test -f /opt/parrotia/cuda/NVIDIA-CUDA-EULA.txt
+          /opt/parrotia/parrotia-gui --check-cuda /tmp/parrotia-cuda.json
+          cat /tmp/parrotia-cuda.json
+          python3 -c "import json; d = json.load(open('/tmp/parrotia-cuda.json')); assert d['bundled'] and d['cublas'] == '12.8.4', d"
+          timeout 120s xvfb-run -a /usr/bin/parrotia-gui --smoke-test /tmp/parrotia-smoke.json
+          # And back: the CPU edition removes cuBLAS.
+          sudo apt-get install -y ./dist/installer/parrotia_*.deb
+          test ! -e /opt/parrotia/cuda
+          sudo apt-get purge -y parrotia
+          test ! -e /opt/parrotia
+      - name: Install, check, and remove the GPU edition RPM in clean Fedora
+        if: matrix.cuda
+        run: |
+          docker run --rm -v "$PWD/dist/installer:/packages:ro" fedora:43 bash -euc '
+            dnf install -y /packages/parrotia-cuda-*.rpm
+            /opt/parrotia/parrotia-gui --check-cuda /tmp/parrotia-cuda.json
+            cat /tmp/parrotia-cuda.json
+            grep -q "\"bundled\": true" /tmp/parrotia-cuda.json
+            # Swapping editions needs --allowerasing, as documented.
+            dnf install -y --allowerasing /packages/parrotia-[0-9]*.rpm
+            test ! -e /opt/parrotia/cuda
+            dnf remove -y parrotia
+            test ! -e /opt/parrotia
           '

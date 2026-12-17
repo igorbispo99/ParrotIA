@@ -1,4 +1,10 @@
-"""Build a self-contained x64 Windows bundle and per-user Inno Setup installer."""
+"""Build a self-contained x64 Windows bundle and per-user Inno Setup installer.
+
+``--cuda`` builds the GPU edition instead: the same app plus NVIDIA's pinned
+cuBLAS in ``cuda/`` (see packaging/cuda_libs.py), compiled to
+``ParrotIA-<version>-windows-x64-cuda-setup.exe``. Both editions share one
+AppId, so either one replaces the other in place.
+"""
 
 from __future__ import annotations
 
@@ -15,6 +21,7 @@ sys.path.insert(0, str(ROOT / "packaging"))
 
 from parrotia import __version__  # noqa: E402
 from parrotia.transcriber import SUPPORTED_EXTENSIONS  # noqa: E402
+import cuda_libs  # noqa: E402
 import l10n  # noqa: E402
 
 
@@ -119,6 +126,11 @@ def main() -> None:
             "re-run the smoke test on it, and compile the installer."
         ),
     )
+    parser.add_argument(
+        "--cuda",
+        action="store_true",
+        help="Build the GPU edition: add NVIDIA cuBLAS and check that it loads.",
+    )
     args = parser.parse_args()
     if sys.platform != "win32" or sys.maxsize <= 2**32:
         parser.error("Build with 64-bit Python on Windows.")
@@ -154,6 +166,17 @@ def main() -> None:
             else f"Frozen app failed (exit {result.returncode})."
         )
     print(report.read_text(encoding="utf-8"))
+    bundle = ROOT / "dist/ParrotIA"
+    cuda_dir = bundle / cuda_libs.BUNDLED_FOLDER
+    if args.cuda:
+        cuda_libs.fetch("windows-x64", cuda_dir)
+        cuda_libs.guard(bundle)
+        cuda_libs.check_frozen(
+            bundle / "parrotia-gui.exe", generated / "check-cuda.json"
+        )
+    elif cuda_dir.exists():
+        # The CPU edition never ships cuBLAS, even after a GPU build.
+        shutil.rmtree(cuda_dir)
     if compiler:
         subprocess.run(
             [
@@ -161,6 +184,7 @@ def main() -> None:
                 f"/DAppVersion={__version__}",
                 f"/DRegistryFile={registry}",
                 f"/DLanguagesFile={languages}",
+                *(["/DCudaEdition"] if args.cuda else []),
                 str(ROOT / "packaging/windows/installer.iss"),
             ],
             cwd=ROOT,
