@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-17
+
 ### Added
 - Right-click audio or video files and choose **Open With → ParrotIA** on Linux
   (DEB, RPM), macOS and the Microsoft Store edition. The files are selected as if
@@ -281,6 +283,7 @@ First packaged release.
   package-relative.
 - Launchers (`run.bat`, `run.sh`) updated to run the package from source.
 
+[1.7.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.1
 [1.7.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.0
 [1.6.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.1
 [1.6.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.0
