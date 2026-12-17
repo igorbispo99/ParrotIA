@@ -259,33 +259,24 @@ class TestTranscriber:
                 t.transcribe(str(silent_wav), model="tiny", device="cpu")
 
 
-class TestSnapCudaHint:
-    """Snap users without the CUDA component are told how to add it."""
+class TestCudaFallbackMessage:
+    """A GPU request that falls back to the CPU says so, in or out of the Snap."""
 
-    SNAP_HINT = "sudo snap install parrotia+cuda"
+    GENERIC = "GPU unavailable — falling back to CPU…"
 
-    def test_outside_the_snap_keeps_the_generic_message(self, monkeypatch):
-        monkeypatch.delenv("SNAP_NAME", raising=False)
-        assert cuda_fallback_message() == "GPU unavailable — falling back to CPU…"
-
-    def test_snap_without_component_names_the_install_command(self, monkeypatch):
-        monkeypatch.setenv("SNAP_NAME", "parrotia")
-        monkeypatch.setenv("PARROTIA_CUDA_COMPONENT", "")
-        assert self.SNAP_HINT in cuda_fallback_message()
-
-    def test_snap_with_component_reports_a_real_gpu_problem(self, monkeypatch):
-        monkeypatch.setenv("SNAP_NAME", "parrotia")
-        monkeypatch.setenv(
-            "PARROTIA_CUDA_COMPONENT", "/snap/parrotia/components/9/cuda"
-        )
-        assert cuda_fallback_message() == "GPU unavailable — falling back to CPU…"
+    @pytest.mark.parametrize("snap_name", [None, "parrotia"])
+    def test_message_is_the_same_everywhere(self, monkeypatch, snap_name):
+        if snap_name:
+            monkeypatch.setenv("SNAP_NAME", snap_name)
+        else:
+            monkeypatch.delenv("SNAP_NAME", raising=False)
+        assert cuda_fallback_message() == self.GENERIC
 
     @patch("parrotia.transcriber.WhisperModel", create=True)
-    def test_cuda_error_fallback_shows_the_hint(
+    def test_cuda_error_fallback_reports_it(
         self, MockWhisper, silent_wav, mock_whisper_model, monkeypatch
     ):
         monkeypatch.setenv("SNAP_NAME", "parrotia")
-        monkeypatch.delenv("PARROTIA_CUDA_COMPONENT", raising=False)
 
         def fake_load(model, device, compute_type):
             if device != "cpu":
@@ -300,7 +291,7 @@ class TestSnapCudaHint:
                 device="cuda",
                 progress_callback=lambda _, message: messages.append(message),
             )
-        assert any(self.SNAP_HINT in m for m in messages), messages
+        assert self.GENERIC in messages, messages
 
 
 requires_faster_whisper = pytest.mark.skipif(

@@ -68,7 +68,6 @@ MESSAGES = {
     "Loading model '{model}'…": "Memuat model '{model}'…",
     "Transcribing…": "Mentranskripsi…",
     "GPU unavailable — falling back to CPU…": "GPU tidak tersedia — beralih ke CPU…",
-    "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…": "Dukungan GPU belum terpasang (sudo snap install parrotia+cuda) — menggunakan CPU…",
     "Downloading model '{model}' — {percent}% of {size}…": "Mengunduh model '{model}' — {percent}% dari {size}…",
     "Local processing": "Pemrosesan lokal",
     "Private audio": "Audio privat",

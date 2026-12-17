@@ -7,12 +7,12 @@ description: |
   Export plain text, Markdown, SRT, WebVTT and JSON transcripts. Process
   individual files or folders, detect languages and compare model speeds.
 
-  CPU inference works out of the box. NVIDIA GPU support is experimental and
-  has not been tested on a real GPU yet. To try it, add the optional CUDA
-  component (about 550 MB) with sudo snap install parrotia+cuda; it needs the
-  host's NVIDIA driver 525 or newer (570 or newer for RTX 50-series GPUs).
-  Please run parrotia.check --model tiny --device cuda and report the result
-  at https://github.com/igorbispo99/ParrotIA/issues.
+  Transcription runs on the CPU out of the box. On an NVIDIA GPU, choose the
+  cuda device: the Snap includes NVIDIA cuBLAS and uses the host's NVIDIA
+  driver, 525 or newer (570 or newer for RTX 50-series GPUs). GPU support is
+  experimental and has not been tested on a real GPU yet; please run
+  parrotia.check --model tiny --device cuda and report the result at
+  https://github.com/igorbispo99/ParrotIA/issues.
 
   No account or API key is needed. The first use of each Whisper model
   downloads it from Hugging Face (about 75 MB to 3.1 GB; the default model is
@@ -35,21 +35,6 @@ platforms:
   amd64:
   arm64:
 
-# Optional, so CPU-only installs stay small. The version is the bundled cuBLAS
-# release; tests keep it equal to snap/cuda-sources.json.
-components:
-  cuda:
-    type: standard
-    version: 12.8.4.1
-    summary: NVIDIA CUDA acceleration for ParrotIA (experimental)
-    description: |
-      NVIDIA cuBLAS 12.8 for GPU transcription. Install it with
-      sudo snap install parrotia+cuda, then choose the cuda device. Needs an
-      NVIDIA GPU with compute capability 6.1 or newer (amd64) or 7.5 or newer
-      (arm64 servers), and the host's NVIDIA driver 525 or newer (570 or newer
-      for RTX 50-series). Distributed under the NVIDIA CUDA EULA included in
-      the component.
-
 apps:
   parrotia:
     command: bin/parrotia
@@ -71,12 +56,11 @@ parts:
     build-packages: [build-essential, cmake, ninja-build, nasm, pkg-config, python3-dev, python3-venv, patchelf]
     override-build: |
       python3 snap/local/build_native.py --install "$CRAFT_PART_INSTALL" --work "$CRAFT_PART_BUILD/native-work"
-    # GPU runtime from build_native.py; it ships only in the cuda component.
+    # cuBLAS from build_native.py, loaded only when the cuda device is used.
     organize:
-      cuda-component/lib: (component/cuda)/lib
-      cuda-component/share: (component/cuda)/share
+      cuda-component/lib: lib/cuda
+      cuda-component/share/doc/parrotia-cuda: share/doc/parrotia-cuda
     prime:
-      - -cuda-component
       - -usr/include
       - -usr/lib/pkgconfig
       - -usr/lib/cmake

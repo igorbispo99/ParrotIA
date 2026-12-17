@@ -19,12 +19,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   **Open folder when finished** to turn it off; the choice is remembered. This
   replaces the "Saved files" pop-up, which now appears only if this is turned
   off, the folder cannot be opened or some files failed.
-- Experimental NVIDIA GPU transcription in the Snap. The Snap's CTranslate2 is now built for
-  CUDA, and the optional `parrotia+cuda` component (about 550 MB) supplies cuBLAS,
-  so CPU-only installs stay small. Install it with
-  `sudo snap install parrotia+cuda`. Choosing `cuda` previously ran on the CPU
-  without saying so. This has not been tested on a real GPU yet: if you have an
-  NVIDIA card, please run `parrotia.check --model tiny --device cuda` and
+- Experimental NVIDIA GPU transcription in the Snap: choose the `cuda` device.
+  The Snap's CTranslate2 is now built for CUDA and the Snap includes cuBLAS
+  (about 550 MB more), with nothing else to install. Choosing `cuda` previously
+  ran on the CPU without saying so. This has not been tested on a real GPU yet:
+  if you have an NVIDIA card, please run
+  `parrotia.check --model tiny --device cuda` and
   [report the result](https://github.com/igorbispo99/ParrotIA/issues).
 - `parrotia.check` reports CUDA readiness and checks GPU inference with
   `--model tiny --device cuda`.
@@ -53,8 +53,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   time each resize step takes there (about 92 ms to 46 ms for the main
   window); the window looks the same, pixel for pixel.
 - When a requested GPU cannot load a model and ParrotIA uses the CPU, the
-  status line says so. Inside the Snap without the CUDA component, it shows the
-  install command.
+  status line says so.
 
 ### Fixed
 - Match the UI to the desktop scale on scaled Linux (X11/Xwayland) desktops.

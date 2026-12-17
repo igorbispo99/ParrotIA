@@ -29,10 +29,9 @@ loader. Set **Device → cuda** in the GUI or pass `--device cuda` on the CLI.
 If CUDA is unavailable, ParrotIA falls back to the CPU and says so in the status
 line.
 
-The Snap builds its CTranslate2 with CUDA and loads cuBLAS from the optional
-`cuda` component, so you install no wheels: run
-`sudo snap install parrotia+cuda`. Without the component, choosing `cuda` runs
-on the CPU and the status line shows that install command. This is experimental
+The Snap builds its CTranslate2 with CUDA and includes cuBLAS, so you install
+no wheels: choose `cuda`. It uses the host's NVIDIA driver through the Snap's
+`opengl` connection. This is experimental
 and has not been tested on a real GPU yet. To check whether your GPU works, run
 `parrotia.check --model tiny --device cuda`.
 

@@ -68,7 +68,6 @@ MESSAGES = {
     "Loading model '{model}'…": "モデル「{model}」を読み込み中…",
     "Transcribing…": "文字起こし中…",
     "GPU unavailable — falling back to CPU…": "GPU を使用できません — CPU に切り替えます…",
-    "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…": "GPU サポートがインストールされていません（sudo snap install parrotia+cuda）— CPU を使用します…",
     "Downloading model '{model}' — {percent}% of {size}…": "モデル「{model}」をダウンロード中 — {size} のうち {percent}%…",
     "Local processing": "ローカル処理",
     "Private audio": "音声は非公開",
