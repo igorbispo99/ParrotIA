@@ -17,15 +17,26 @@ All models are free and run entirely on-device.
 
 ## NVIDIA GPU acceleration
 
-For NVIDIA acceleration with faster-whisper, install the CUDA 12 runtime wheels:
+ParrotIA transcribes on an NVIDIA GPU with faster-whisper (CTranslate2) and
+NVIDIA's cuBLAS 12. It needs no cuDNN and no CUDA Toolkit, only an NVIDIA driver,
+version 525 or newer (570 or newer for RTX 50-series GPUs), and a GeForce GTX
+10-series or newer GPU. **GPU support is experimental and has not been tested on
+a real GPU yet.** If you have an NVIDIA card, please
+[report whether it works](https://github.com/igorbispo99/ParrotIA/issues).
 
-```bash
-pip install "parrotia[cuda]"
-```
+If you have an NVIDIA card, pick the package that includes cuBLAS:
 
-On Windows, ParrotIA adds CUDA wheel DLL directories to the search path at
-startup. On Linux, the CUDA shared libraries must be discoverable by the system
-loader. Set **Device → cuda** in the GUI or pass `--device cuda` on the CLI.
+| Package | NVIDIA GPU support |
+| --- | --- |
+| Microsoft Store | Included |
+| Windows installer | Download the GPU edition, `ParrotIA-<version>-windows-x64-cuda-setup.exe`, instead of `-setup.exe`. It is larger because it includes cuBLAS. Each edition replaces the other in place. |
+| Linux DEB/RPM, x86-64 | Install the GPU edition, `parrotia-cuda` (see [Linux installers](installation.md#linux-installers)). The ARM64 packages are CPU-only. |
+| Snap | Described below |
+| Python | `pip install "parrotia[cuda]"` installs cuBLAS 12.8 on Windows and Linux. |
+
+ParrotIA loads cuBLAS from the package (or the pip wheel) before it loads a GPU
+model, so no `PATH`, `LD_LIBRARY_PATH` or CUDA installation is needed. Set
+**Device → cuda** in the GUI or pass `--device cuda` on the CLI.
 If CUDA is unavailable, ParrotIA falls back to the CPU and says so in the status
 line.
 

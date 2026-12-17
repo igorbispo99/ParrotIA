@@ -6,6 +6,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Experimental NVIDIA GPU transcription in the Microsoft Store edition and in
+  new GPU editions of the Windows installer
+  (`ParrotIA-<version>-windows-x64-cuda-setup.exe`) and the x86-64 Linux
+  packages (`parrotia-cuda` DEB and RPM). They include NVIDIA's cuBLAS 12.8,
+  which is all CTranslate2 needs: no cuDNN or CUDA Toolkit, only an NVIDIA
+  driver. Choose **Device → cuda**. Each GPU edition replaces the CPU edition
+  in place, and back. Previously, `cuda` ran on the CPU in these packages. This
+  has not been tested on a real GPU yet; if you have an NVIDIA card, please
+  [report the result](https://github.com/igorbispo99/ParrotIA/issues).
+
+### Changed
+- `pip install "parrotia[cuda]"` now installs only cuBLAS 12.8 (about 570 MB)
+  instead of also cuDNN (about 700 MB) and the CUDA runtime, which CTranslate2
+  4.6.3 and later do not use. On Linux it now works without setting
+  `LD_LIBRARY_PATH`: ParrotIA loads the wheel's cuBLAS before the first GPU model.
+
 ## [1.7.1] - 2026-12-17
 
 ### Added

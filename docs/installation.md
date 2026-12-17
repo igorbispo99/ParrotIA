@@ -13,7 +13,8 @@
 
 Install **ParrotIA** from the [Microsoft Store](https://apps.microsoft.com/detail/9NXSSCQKW2XR). Microsoft signs the
 package, so Windows shows no "unknown publisher" warning, and the Store keeps the
-app up to date. Launch it from the Start menu.
+app up to date. Launch it from the Start menu. It includes NVIDIA GPU support
+(experimental; see [Models and acceleration](models.md#nvidia-gpu-acceleration)).
 
 The Store edition differs from the setup program below: it has no **Transcribe on
 Parrot** Explorer right-click action. Downloaded models are kept in the Hugging
@@ -31,12 +32,18 @@ works for your Windows account without administrator access. It creates a Start
 menu shortcut and offers a desktop shortcut and Explorer integration, both
 enabled by default. Launch **ParrotIA** from either shortcut.
 
+**NVIDIA GPU edition:** if you have an NVIDIA card, download
+`ParrotIA-<version>-windows-x64-cuda-setup.exe` instead. It is the same app plus
+NVIDIA's cuBLAS, so it is larger. Either edition replaces the other in place.
+GPU support is experimental and has not been tested on a real GPU yet; see
+[Models and acceleration](models.md#nvidia-gpu-acceleration).
+
 The installer offers **Transcribe on Parrot** in Explorer’s right-click menu.
 See the [Explorer guide](usage.md#right-click-menu) for queue behavior,
 safe output naming, and Windows 11 menu details.
 
-The installer bundles the CPU inference runtime and all audio codecs required by
-PyAV. CUDA runtime wheels and Whisper models are not bundled. The first use of
+The installer bundles the inference runtime and all audio codecs required by
+PyAV; only the GPU edition includes NVIDIA cuBLAS. Whisper models are not bundled. The first use of
 the default model downloads approximately 1.6 GB; subsequent runs use the local
 model cache. Uninstalling through Windows Settings removes the app, shortcuts,
 and its Explorer entries, while preserving your transcripts and downloaded models.
@@ -82,13 +89,25 @@ sudo dnf install ./parrotia-1.5.2-1.x86_64.rpm
 sudo dnf install ./parrotia-1.5.2-1.aarch64.rpm
 ```
 
+**NVIDIA GPU edition (x86-64):** if you have an NVIDIA card, install
+`parrotia-cuda` instead. It is the same app plus NVIDIA's cuBLAS in
+`/opt/parrotia/cuda`. GPU support is experimental and has not been tested on a
+real GPU yet; see [Models and acceleration](models.md#nvidia-gpu-acceleration).
+The two packages replace each other; `dnf` needs `--allowerasing` to swap them:
+
+```bash
+sudo apt install ./parrotia-cuda_<version>_amd64.deb
+sudo dnf install --allowerasing ./parrotia-cuda-<version>-1.x86_64.rpm
+```
+
 Open **ParrotIA** from the applications menu, or run `parrotia-gui`. Both packages
 include Python, the inference engine, audio codecs, and a parrot icon. Models
 download on first use. Use the GUI to select files/folders and output formats;
 or right-click a recording and choose **Open With → ParrotIA**. KDE's Dolphin also
 offers **Transcribe on Parrot**. See the [right-click menu](usage.md#right-click-menu).
 
-Remove the app with `sudo apt remove parrotia` or `sudo dnf remove parrotia`.
+Remove the app with `sudo apt remove parrotia` or `sudo dnf remove parrotia`
+(`parrotia-cuda` for the GPU edition).
 Transcripts and the model cache in your home folder are preserved.
 
 ### Arch Linux
@@ -177,8 +196,10 @@ about 75 MB to 3.1 GB; the default `large-v3-turbo` is about 1.6 GB. See the
 
 ## GPU acceleration
 
-Apple Silicon uses Metal automatically in the macOS app. For NVIDIA CUDA setup,
-backend overrides, and model cache locations, see [Models and acceleration](models.md).
+Apple Silicon uses Metal automatically in the macOS app. On Windows and Linux,
+NVIDIA GPUs work with the Microsoft Store edition, the GPU editions of the
+installers, the Snap and `pip install "parrotia[cuda]"`. For details, backend
+overrides, and model cache locations, see [Models and acceleration](models.md).
 
 ## Next step
 

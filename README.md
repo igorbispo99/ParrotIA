@@ -32,9 +32,9 @@ the default `large-v3-turbo` download is about 1.6 GB. Smaller models are availa
 
 | Platform | Download | Requirements |
 | --- | --- | --- |
-| Windows | [Microsoft Store](https://apps.microsoft.com/detail/9NXSSCQKW2XR) (recommended) | 64-bit Windows 10 (1809+) or Windows 11 |
+| Windows | [Microsoft Store](https://apps.microsoft.com/detail/9NXSSCQKW2XR) (recommended; includes NVIDIA GPU support) | 64-bit Windows 10 (1809+) or Windows 11 |
 | macOS | [Releases](https://github.com/igorbispo99/ParrotIA/releases/latest): `macos-arm64.dmg` or `macos-x86_64.dmg` | macOS 14+, Apple Silicon or Intel |
-| Linux | [Releases](https://github.com/igorbispo99/ParrotIA/releases/latest): `.deb` or `.rpm` | x86-64 or ARM64, glibc 2.35+, X11/XWayland |
+| Linux | [Releases](https://github.com/igorbispo99/ParrotIA/releases/latest): `.deb` or `.rpm`; `parrotia-cuda` for NVIDIA GPUs | x86-64 or ARM64, glibc 2.35+, X11/XWayland |
 
 On Windows, install ParrotIA from the [Microsoft Store](https://apps.microsoft.com/detail/9NXSSCQKW2XR); it is signed by
 Microsoft and updates automatically. The `windows-x64-setup.exe` on Releases is not
@@ -44,6 +44,12 @@ install the package with `apt` or `dnf`.
 
 On Ubuntu (AMD64 or ARM64), you can also use `sudo snap install parrotia` from
 the [Snap Store](https://snapcraft.io/parrotia), then launch `parrotia.gui`.
+
+**Have an NVIDIA card?** The Store edition and the Snap include GPU support. From
+Releases, pick the GPU edition: `windows-x64-cuda-setup.exe` or the
+`parrotia-cuda` DEB/RPM (x86-64). Then choose **Device → cuda**. NVIDIA GPU
+support is experimental and has not been tested on a real GPU yet; see
+[Models and acceleration](https://github.com/igorbispo99/ParrotIA/blob/main/docs/models.md#nvidia-gpu-acceleration).
 
 For Homebrew, Python/source installation, NVIDIA setup, and first-launch help,
 see the [installation guide](https://github.com/igorbispo99/ParrotIA/blob/main/docs/installation.md).
