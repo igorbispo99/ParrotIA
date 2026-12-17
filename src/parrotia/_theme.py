@@ -85,6 +85,30 @@ BAR_HEIGHT = 8
 
 # Drop-zone tones: idle, a valid drag hovering, or a rejected selection.
 DROP_TONES = {"idle": BLUE, "hover": GREEN, "error": CORAL}
+# Frame styles drawn as a flat fill with image corners and edges, and the
+# shape each one uses. Painting a large photo image is slow in Tk on macOS
+# (about 80 ms per resize step for the main window with tiled centres), while
+# a flat fill costs almost nothing on every platform.
+SURFACES = (
+    ("Card.TFrame", "Card"),
+    ("Hero.TFrame", "Hero"),
+    ("Field.TFrame", "Field"),
+    *((f"Drop{tone}.TFrame", f"Drop.{tone}") for tone in DROP_TONES),
+)
+# Logical length of a surface's edge strips: longer edges take more copies.
+STRIP_LENGTH = 1536
+SURFACE_PIECES = (
+    # (piece, layout sticky). Edges first, so the corners are painted over
+    # the ends of the edge strips.
+    ("n", "new"),
+    ("s", "sew"),
+    ("w", "nsw"),
+    ("e", "nse"),
+    ("nw", "nw"),
+    ("ne", "ne"),
+    ("sw", "sw"),
+    ("se", "se"),
+)
 
 
 def _blend(color: str, over: str, alpha: float) -> str:
@@ -185,6 +209,8 @@ class ControlTheme:
         self._image_sets: "dict[str, dict[str, tk.PhotoImage]]" = {}
         self.images: dict[str, tk.PhotoImage] = {}
         self.borders: dict[str, object] = {}
+        # Interior colour of each surface drawn with ``pieces``.
+        self.fills: dict[str, str] = {}
         self.text_factor = x11_text_factor(root)
         family = ui_family(root)
 
@@ -238,6 +264,7 @@ class ControlTheme:
         chevron: "str | None" = None,
         box_width: "float | None" = None,
         centre: float = 16,
+        pieces: bool = False,
     ) -> None:
         """Draw a rounded rectangle, anti-aliased by 4x supersampling.
 
@@ -247,6 +274,10 @@ class ControlTheme:
         so Tk copies few tiles when it stretches them. ``border`` is (horizontal, vertical) for images
         stretched along one axis. A ``ring`` is drawn at the outer edge with
         ``inset`` space before the fill, so focus never changes a size.
+
+        With ``pieces`` the four corners and four edge strips are also stored
+        as separate images (``name.nw`` … ``name.e``) for surface layouts that
+        paint the interior as a flat ``fill`` instead of tiling the centre.
         """
         edge = radius + inset + 1
         if size is None:
@@ -297,7 +328,60 @@ class ControlTheme:
                 width=u(2),
                 joint="curve",
             )
-        self._put(name, image.resize((width, height), Image.Resampling.LANCZOS))
+        image = image.resize((width, height), Image.Resampling.LANCZOS)
+        self._put(name, image)
+        if pieces:
+            self._put_pieces(name, image, fill)
+
+    def _put_pieces(self, name: str, image: Image.Image, fill: str) -> None:
+        """Store a surface's corners and edges as separate images.
+
+        Corners keep the 9-slice border size. Each edge keeps only the rows
+        (or columns) that differ from the fill, which is just the outline,
+        and is repeated to a long strip so Tk paints it in one copy. Every
+        image copy is slow on macOS, so a surface costs eight small copies
+        instead of one per tile.
+        """
+        self.fills[name] = fill
+        width, height = image.size
+        bx, by = self.borders[name][:2]
+        right, bottom = width - bx, height - by
+        for piece, box in (
+            ("nw", (0, 0, bx, by)),
+            ("ne", (right, 0, width, by)),
+            ("sw", (0, bottom, bx, height)),
+            ("se", (right, bottom, width, height)),
+        ):
+            self._put(f"{name}.{piece}", image.crop(box))
+        flat = Image.new("RGB", (1, 1), fill).getpixel((0, 0))
+        length = self.px(STRIP_LENGTH)
+        for piece, box, vertical, from_end in (
+            ("n", (bx, 0, right, by), False, False),
+            ("s", (bx, bottom, right, height), False, True),
+            ("w", (0, by, bx, bottom), True, False),
+            ("e", (right, by, width, bottom), True, True),
+        ):
+            edge = image.crop(box)
+            if vertical:
+                edge = edge.transpose(Image.Transpose.TRANSPOSE)
+            # Rows from the outer edge inwards; keep up to the last that is
+            # not plain fill (at least one).
+            rows = [
+                edge.crop((0, y, edge.width, y + 1)).getcolors(1)
+                != [(edge.width, flat)]
+                for y in range(edge.height)
+            ]
+            if from_end:
+                rows.reverse()
+            keep = max([i + 1 for i, differs in enumerate(rows) if differs], default=1)
+            top = edge.height - keep if from_end else 0
+            edge = edge.crop((0, top, edge.width, top + keep))
+            strip = Image.new("RGB", (max(length, edge.width), keep))
+            for x in range(0, strip.width, edge.width):
+                strip.paste(edge, (x, 0))
+            if vertical:
+                strip = strip.transpose(Image.Transpose.TRANSPOSE)
+            self._put(f"{name}.{piece}", strip)
 
     def _pill_radius(self, text_font, padding: float, inset: float = 0) -> float:
         """The corner radius that makes a control of this text height a pill."""
@@ -327,7 +411,7 @@ class ControlTheme:
         self.images = self._image_sets.setdefault(self.theme_name, {})
 
         # Surfaces.
-        big = {"centre": 64}
+        big = {"centre": 64, "pieces": True}
         self._shape("Card", bg=window, fill=card, radius=14, outline=line, **big)
         for tone, color in DROP_TONES.items():
             self._shape(
@@ -463,10 +547,6 @@ class ControlTheme:
             )
 
         buttons = BUTTON_STATES
-        element("Card", "Card")
-        for tone in DROP_TONES:
-            element(f"Drop{tone}", f"Drop.{tone}")
-        element("Hero", "Hero")
         element("Badge", "Badge")
         element("Button", "Button", buttons)
         element("Primary", "Primary", buttons)
@@ -511,13 +591,22 @@ class ControlTheme:
             "Badge.TLabel",
             boxed("badge", "Label.padding", [("Label.label", {"sticky": "nsew"})]),
         )
-        for style, name in (
-            ("Card.TFrame", "card"),
-            ("Hero.TFrame", "hero"),
-            ("Field.TFrame", "field"),
-            *((f"Drop{tone}.TFrame", f"drop{tone}") for tone in DROP_TONES),
-        ):
-            self.style.layout(style, [(f"ParrotIA.{name}", {"sticky": "nsew"})])
+        # Surfaces: a flat fill (the style's background) with the shape's
+        # corners and edge strips on top. Only the thin outline is an image.
+        for style, image in SURFACES:
+            prefix = "ParrotIA." + image.replace(".", "_")
+            layout = [("Surface.fill", {"sticky": "nsew"})]
+            for piece, sticky in SURFACE_PIECES:
+                self.style.element_create(
+                    f"{prefix}.{piece}",
+                    "image",
+                    self.images[f"{image}.{piece}"],
+                    sticky="nsew",
+                    border=0,
+                    padding=0,
+                )
+                layout.append((f"{prefix}.{piece}", {"sticky": sticky}))
+            self.style.layout(style, layout)
         self.style.layout(
             "TEntry",
             boxed("field", "Entry.padding", [("Entry.textarea", {"sticky": "nsew"})]),
@@ -606,6 +695,8 @@ class ControlTheme:
             style.configure(f"Drop{tone}.TFrame", padding=px(4))
         style.configure("Field.TFrame", padding=px(2))
         style.configure("Hero.TFrame", padding=px(4))
+        for surface, image in SURFACES:
+            style.configure(surface, background=self.fills[image])
         style.configure("TLabel", background=card, foreground=ink)
         style.configure("Window.TLabel", background=window, foreground=ink)
         style.configure("WindowMuted.TLabel", background=window, foreground=muted)

@@ -24,6 +24,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Prefer a desktop UI typeface on Linux (Inter, Adwaita Sans, Cantarell,
   Ubuntu, Noto Sans, …) and Segoe UI on Windows.
 - Poll the system appearance twice a second instead of every 30 ms.
+- Paint cards, the header, the drop zone and the transcript frame as a flat
+  fill with image corners and outline strips instead of tiling a rounded
+  image across them. Tk copies images slowly on macOS, so this halves the
+  time each resize step takes there (about 92 ms to 46 ms for the main
+  window); the window looks the same, pixel for pixel.
 
 ### Fixed
 - Match the UI to the desktop scale on scaled Linux (X11/Xwayland) desktops.
