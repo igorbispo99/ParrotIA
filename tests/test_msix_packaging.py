@@ -112,6 +112,7 @@ def test_layout_contains_app_manifest_and_logos(monkeypatch, tmp_path):
         monkeypatch,
         "--test-package",
         "--layout-only",
+        "--no-cuda",
         "--bundle",
         str(bundle),
         "--layout-dir",
@@ -122,6 +123,29 @@ def test_layout_contains_app_manifest_and_logos(monkeypatch, tmp_path):
     assert (layout / "Assets/StoreLogo.png").is_file()
     identity = ET.parse(layout / "AppxManifest.xml").getroot().find("p:Identity", NS)
     assert identity.attrib["Name"] == "IgorBispo.ParrotIA.Test"
+
+
+def test_store_layout_bundles_and_guards_cublas_by_default(monkeypatch, tmp_path):
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "parrotia-gui.exe").write_bytes(b"MZ")
+    layout = tmp_path / "layout"
+    calls = []
+    cuda_libs = msix["cuda_libs"]
+    monkeypatch.setattr(
+        cuda_libs, "fetch", lambda platform, dest: calls.append((platform, dest))
+    )
+    monkeypatch.setattr(cuda_libs, "guard", lambda root: calls.append(("guard", root)))
+    run_main(
+        monkeypatch,
+        "--test-package",
+        "--layout-only",
+        "--bundle",
+        str(bundle),
+        "--layout-dir",
+        str(layout),
+    )
+    assert calls == [("windows-x64", layout / "cuda"), ("guard", layout)]
 
 
 def test_missing_bundle_stops_with_instructions(monkeypatch, tmp_path):

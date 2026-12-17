@@ -14,11 +14,17 @@ on:
     branches: [main, master, "msix/**"]
     paths:
       - "packaging/windows/**"
+      - "packaging/cuda_libs.py"
+      - "packaging/cuda-sources.json"
+      - "packaging/launcher.py"
       - "src/**"
       - ".github/workflows/msix.yml"
   pull_request:
     paths:
       - "packaging/windows/**"
+      - "packaging/cuda_libs.py"
+      - "packaging/cuda-sources.json"
+      - "packaging/launcher.py"
       - "src/**"
       - ".github/workflows/msix.yml"
 
@@ -38,6 +44,13 @@ jobs:
         run: python -m pip install ".[windows-build]"
       - name: Build and smoke-test standalone app
         run: python packaging/windows/build.py --bundle-only
+      - name: Cache NVIDIA cuBLAS wheel
+        uses: actions/cache@v4
+        with:
+          path: build/cuda-cache
+          key: cuda-windows-${{ hashFiles('packaging/cuda-sources.json') }}
+      # The package bundles NVIDIA cuBLAS; test-msix.ps1 checks inside the
+      # package that it loads and is the copy CTranslate2 opens (no GPU needed).
       - name: Build test MSIX
         run: python packaging/windows/msix.py --test-package
       - name: Install and smoke-test the package
@@ -45,6 +58,7 @@ jobs:
         run: |
           $package = (Get-ChildItem dist/msix/*-test.msix).FullName
           ./packaging/windows/test-msix.ps1 -Package $package
+          Get-ChildItem dist/msix | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: windows-msix-test
@@ -71,6 +85,11 @@ jobs:
         run: python -m pip install ".[windows-build]"
       - name: Build and smoke-test standalone app
         run: python packaging/windows/build.py --bundle-only
+      - name: Cache NVIDIA cuBLAS wheel
+        uses: actions/cache@v4
+        with:
+          path: build/cuda-cache
+          key: cuda-windows-${{ hashFiles('packaging/cuda-sources.json') }}
       - name: Build Store MSIX
         run: python packaging/windows/msix.py
       - uses: actions/upload-artifact@v4
