@@ -155,19 +155,31 @@ def _transcribe_files(
     events.put(("finished",))
 
 
-def _run_window(requests: ExplorerQueue) -> None:
+def _make_window(requests: ExplorerQueue):
     # Keep Tk and CustomTkinter lazy: secondary invocations only publish paths.
-    from tkinter import messagebox
+    from tkinter import Text, messagebox, ttk
 
     import customtkinter as ctk
 
-    from .app import CORAL, GREEN, TEAL_DARK, WINDOW_BG
+    from ._theme import (
+        WINDOW_BG,
+        ControlTheme,
+        Progress,
+        ThemedWindow,
+        apply_desktop_scale,
+        calm_polling,
+    )
     from .i18n import set_language
     from .resources import set_window_icon
 
-    class ExplorerWindow(ctk.CTk):
+    calm_polling()
+
+    class ExplorerWindow(ThemedWindow, ctk.CTk):
+        """Native ttk widgets only: they resize without Python redraws."""
+
         def __init__(self) -> None:
             super().__init__()
+            apply_desktop_scale(self)
             set_language()
             self.title(t("Transcribe on Parrot"))
             self.geometry("660x460")
@@ -180,34 +192,65 @@ def _run_window(requests: ExplorerQueue) -> None:
             self.worker: threading.Thread | None = None
             self.closing = False
             self.saved = self.failed = 0
-            ctk.CTkLabel(
-                self,
-                text="ParrotIA",
-                font=("Segoe UI", 28, "bold"),
-                text_color=GREEN,
-            ).pack(anchor="w", padx=24, pady=(20, 4))
-            ctk.CTkLabel(
+
+            theme = self._control_theme = ControlTheme(self)
+            px = theme.px
+            gutter = px(24)
+            self.grid_columnconfigure(0, weight=1)
+            self.grid_rowconfigure(4, weight=1)
+            ttk.Label(self, text="ParrotIA", style="Brand.TLabel").grid(
+                row=0, column=0, sticky="w", padx=gutter, pady=(px(18), px(2))
+            )
+            ttk.Label(
                 self,
                 text=t(
                     "Transcripts save beside each source file.\n"
                     "First use downloads the model; later runs work offline."
                 ),
+                style="WindowMuted.TLabel",
                 justify="left",
-            ).pack(anchor="w", padx=24)
-            self.status = ctk.CTkLabel(
-                self, text=t("Preparing your files…"), anchor="w"
+            ).grid(row=1, column=0, sticky="w", padx=gutter)
+            self.status = ttk.Label(
+                self, text=t("Preparing your files…"), style="Window.TLabel"
             )
-            self.status.pack(fill="x", padx=24, pady=(16, 4))
-            self.progress = ctk.CTkProgressBar(self, progress_color=GREEN)
-            self.progress.pack(fill="x", padx=24, pady=8)
-            self.progress.set(0)
-            self.log = ctk.CTkTextbox(self, wrap="word")
-            self.log.pack(fill="both", expand=True, padx=24, pady=8)
-            self.log.configure(state="disabled")
-            self.button = ctk.CTkButton(
-                self, text=t("Cancel queue"), fg_color=CORAL, command=self._cancel
+            self.status.grid(
+                row=2, column=0, sticky="ew", padx=gutter, pady=(px(14), px(4))
             )
-            self.button.pack(anchor="e", padx=24, pady=(4, 20))
+            self.progress = Progress(self, takefocus=False)
+            self.progress.grid(row=3, column=0, sticky="ew", padx=gutter, pady=px(6))
+            # Field images are drawn for card backgrounds: keep the log in one.
+            card = ttk.Frame(self, style="Card.TFrame")
+            card.grid(row=4, column=0, sticky="nsew", padx=gutter, pady=px(6))
+            card.grid_columnconfigure(0, weight=1)
+            card.grid_rowconfigure(0, weight=1)
+            box = ttk.Frame(card, style="Field.TFrame")
+            box.grid(row=0, column=0, sticky="nsew", padx=px(8), pady=px(8))
+            box.grid_columnconfigure(0, weight=1)
+            box.grid_rowconfigure(0, weight=1)
+            self.log = Text(
+                box,
+                wrap="word",
+                height=6,
+                width=40,
+                relief="flat",
+                padx=px(8),
+                pady=px(6),
+                state="disabled",
+            )
+            scroll = ttk.Scrollbar(box, command=self.log.yview, takefocus=False)
+            self.log.configure(yscrollcommand=scroll.set)
+            self.log.grid(row=0, column=0, sticky="nsew", padx=(px(4), 0), pady=px(4))
+            scroll.grid(row=0, column=1, sticky="ns", padx=px(3), pady=px(6))
+            self.button = ttk.Button(
+                self,
+                text=t("Cancel queue"),
+                style="Cancel.TButton",
+                command=self._cancel,
+            )
+            self.button.grid(
+                row=5, column=0, sticky="e", padx=gutter - px(3), pady=(px(4), px(18))
+            )
+            theme.apply_widgets()
             self.protocol("WM_DELETE_WINDOW", self._close)
             self.after(250, self._poll)
 
@@ -267,8 +310,11 @@ def _run_window(requests: ExplorerQueue) -> None:
                 paths = requests.take()
                 if paths:
                     self.cancel.clear()
-                    self.button.configure(text=t("Cancel queue"), fg_color=CORAL)
-                    self.button.configure(command=self._cancel)
+                    self.button.configure(
+                        text=t("Cancel queue"),
+                        style="Cancel.TButton",
+                        command=self._cancel,
+                    )
                     self.worker = threading.Thread(
                         target=_transcribe_files,
                         args=(paths, self.engine, self.cancel, self.events),
@@ -285,11 +331,15 @@ def _run_window(requests: ExplorerQueue) -> None:
                         text=t(summary, saved=self.saved, failed=self.failed)
                     )
                     self.button.configure(
-                        text=t("Close"), fg_color=TEAL_DARK, command=self._close
+                        text=t("Close"), style="Primary.TButton", command=self._close
                     )
             self.after(250, self._poll)
 
-    ExplorerWindow().mainloop()
+    return ExplorerWindow()
+
+
+def _run_window(requests: ExplorerQueue) -> None:
+    _make_window(requests).mainloop()
 
 
 def main(argv=None) -> int:

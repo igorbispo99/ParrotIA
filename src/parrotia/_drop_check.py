@@ -18,8 +18,6 @@ def check_drop_support(app) -> dict:
     """
     if not app._dnd_available:
         raise RuntimeError("Native drag and drop unavailable: " + app._drop_error)
-    from .app import BLUE, GREEN
-
     call = app.tk.call
     native_types = call("tkdnd::platform_specific_types", DND_FILES)
     target = getattr(app.file_entry, "_entry", app.file_entry)._w
@@ -42,14 +40,17 @@ def check_drop_support(app) -> dict:
                 (),
             )
             action = call("tkdnd::generic::HandlePosition", target, source, (), 0, 0)
-            if action != COPY or app.input_card.cget("border_color") != GREEN:
+            if (
+                action != COPY
+                or str(app.input_card.cget("style")) != "Drophover.TFrame"
+            ):
                 raise RuntimeError("Drop hover feedback did not activate")
             call("tkdnd::generic::SetDroppedData", tuple(map(str, files)))
             action = call("tkdnd::generic::HandleDrop", target, source, (), 0, 0, 0)
             if action != COPY or app._input_files != tuple(p.resolve() for p in files):
                 raise RuntimeError("Dropped files did not reach the batch selection")
             call("tkdnd::generic::HandleLeave")
-            if app.input_card.cget("border_color") != BLUE:
+            if str(app.input_card.cget("style")) != "Dropidle.TFrame":
                 raise RuntimeError("Drop highlight was not cleared")
             return {
                 "tkdnd": str(call("package", "require", "tkdnd")),

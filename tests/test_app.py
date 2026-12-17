@@ -109,6 +109,26 @@ class TestAppWidgets:
         finally:
             app._control_theme.refresh()
 
+    def test_window_has_no_python_drawn_widgets(self, app):
+        """Resizing must not run Python drawing code (it caused trails)."""
+        from tkinter import Canvas
+
+        def descendants(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from descendants(child)
+
+        assert not [w for w in descendants(app) if isinstance(w, Canvas)]
+
+    def test_desktop_scale_keeps_images_larger_than_their_borders(self, app):
+        theme = app._control_theme
+        for name, border in theme.borders.items():
+            if border:
+                image = theme.images[name]
+                left, top, right, bottom = border
+                assert left + right < image.width(), name
+                assert top + bottom < image.height(), name
+
     def test_packaged_logo_exists(self, app):
         assert app._logo is not None
 
@@ -176,7 +196,7 @@ class TestAppWidgets:
         import customtkinter as ctk
         from tkinter import ttk
 
-        from parrotia.app import CARD_SOFT, INK, WINDOW_BG
+        from parrotia._theme import CARD_SOFT, INK, WINDOW_BG
 
         previous = ctk.get_appearance_mode()
         try:
@@ -336,18 +356,20 @@ def test_native_library_and_real_tcl_event_dispatch(selection):
     assert result["tcl_dispatch"] == "ok"
 
 
-def test_drag_feedback_and_leave(selection):
-    from parrotia.app import BLUE, CARD_BG, CARD_SOFT, GREEN
+def drop_zone(app) -> str:
+    return str(app.input_card.cget("style"))
 
+
+def test_drag_feedback_and_leave(selection):
     app = selection
     assert "Drag and drop" in app.drop_hint.cget("text")
     assert app._drag_over(None) == "copy"
-    assert app.input_card.cget("border_color") == GREEN
-    assert app.input_card.cget("fg_color") == CARD_SOFT
+    assert drop_zone(app) == "Drophover.TFrame"
+    assert str(app.drop_hint.cget("style")) == "HintHover.TLabel"
     assert "Release" in app.drop_hint.cget("text")
     app._drag_leave(None)
-    assert app.input_card.cget("border_color") == BLUE
-    assert app.input_card.cget("fg_color") == CARD_BG
+    assert drop_zone(app) == "Dropidle.TFrame"
+    assert str(app.drop_hint.cget("style")) == "Hint.TLabel"
 
 
 def test_drop_preserves_paths_and_replaces_selection(selection, tmp_path):
@@ -364,8 +386,6 @@ def test_drop_preserves_paths_and_replaces_selection(selection, tmp_path):
 
 
 def test_invalid_drop_preserves_selection_and_reports_error(selection, tmp_path):
-    from parrotia.app import CORAL
-
     app = selection
     valid = tmp_path / "valid.wav"
     invalid = tmp_path / "notes.txt"
@@ -375,9 +395,9 @@ def test_invalid_drop_preserves_selection_and_reports_error(selection, tmp_path)
     for paths in ((valid, invalid), (tmp_path / "missing.wav",), ()):
         assert drop(app, *paths) == "refuse_drop"
         assert app._input_files == (valid,)
-        assert app.input_card.cget("border_color") == CORAL
+        assert drop_zone(app) == "Droperror.TFrame"
         app._drag_leave(None)  # TkDnD sends leave after a refused drop, too.
-        assert app.input_card.cget("border_color") == CORAL
+        assert drop_zone(app) == "Droperror.TFrame"
     assert app._drop_files(SimpleNamespace(data="{broken")) == "refuse_drop"
     assert "Could not read" in app.drop_hint.cget("text")
 
@@ -399,16 +419,18 @@ def test_manual_entry_and_browse_replace_dropped_batch(
     drop(app, *files)
     app.input_var.set(str(files[0]))
     assert app._input_files == ()
-    monkeypatch.setattr("parrotia.app.filedialog.askopenfilenames", lambda **kw: ())
+    # Choosers deliver results through a callback (asynchronously on Linux).
+    monkeypatch.setattr("parrotia.app._dialogs.ask_open_files", lambda *a: a[-1]([]))
     app._browse_input()
     assert app.file_entry.get() == str(files[0])  # Cancel preserves selection.
     monkeypatch.setattr(
-        "parrotia.app.filedialog.askopenfilenames", lambda **kw: tuple(map(str, files))
+        "parrotia.app._dialogs.ask_open_files",
+        lambda *a: a[-1](list(map(str, files))),
     )
     app._browse_input()
     assert app._input_files == tuple(files)
     monkeypatch.setattr(
-        "parrotia.app.filedialog.askdirectory", lambda **kw: str(tmp_path)
+        "parrotia.app._dialogs.ask_directory", lambda *a: a[-1](str(tmp_path))
     )
     app._browse_folder()
     assert app._input_files == ()

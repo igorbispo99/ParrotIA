@@ -48,7 +48,9 @@ with files in an allowed home folder and a connected removable drive.
 
 | File | Purpose |
 |------|---------|
-| [`src/parrotia/app.py`](../src/parrotia/app.py) | customtkinter GUI |
+| [`src/parrotia/app.py`](../src/parrotia/app.py) | Desktop GUI (native ttk widgets on a CustomTkinter window) |
+| [`src/parrotia/_theme.py`](../src/parrotia/_theme.py) | Rendered control theme, desktop scale and fonts |
+| [`src/parrotia/_dialogs.py`](../src/parrotia/_dialogs.py) | Native file choosers (XDG portal / kdialog / zenity / Tk) |
 | [`src/parrotia/transcriber.py`](../src/parrotia/transcriber.py) | Whisper engine (backend selection, model cache, progress callbacks, cancellation, GPU fallback) |
 | [`src/parrotia/_whispercpp.py`](../src/parrotia/_whispercpp.py) | whisper.cpp backend (pinned/verified model downloads, PyAV/ffmpeg decoding) |
 | [`src/parrotia/formats.py`](../src/parrotia/formats.py) | txt / md / srt / vtt / json writers |

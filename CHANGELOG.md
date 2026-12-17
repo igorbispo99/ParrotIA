@@ -6,6 +6,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Rebuild the desktop and Explorer windows from native ttk widgets with
+  pre-rendered, opaque 9-slice images. Tk now stretches every card, button,
+  field and badge in C, so resizing no longer runs Python redraws that lagged
+  and left trails around the window (about 1 s per resize step on a 200%
+  Linux display before, about 35 ms after). CustomTkinter only provides the
+  window, DPI and appearance tracking.
+- A more compact layout that fits the default window at 100%, 150% and 200%
+  scaling, with a single Options card, a framed transcript, wrapping hints and
+  header badges that flow onto a second line for longer translations.
+- Linux file and folder choosers use the desktop's own dialog through the XDG
+  desktop portal (also inside the Snap), then `kdialog` or `zenity`, before
+  falling back to Tk's dialog. The window keeps repainting while a dialog is
+  open. Set `PARROTIA_TK_DIALOGS=1` to always use Tk's dialog. Adds the small
+  pure-Python `jeepney` D-Bus client on Linux.
+- Prefer a desktop UI typeface on Linux (Inter, Adwaita Sans, Cantarell,
+  Ubuntu, Noto Sans, …) and Segoe UI on Windows.
+- Poll the system appearance twice a second instead of every 30 ms.
+
+### Fixed
+- Match the UI to the desktop scale on scaled Linux (X11/Xwayland) desktops.
+  Text followed `Xft.dpi` while padding, borders and images stayed at 100%,
+  so controls were cramped and clipped the transcript, Transcribe button and
+  status line.
+- Buttons no longer truncate long translations of "Transcribe" and "Cancel".
+- Higher-contrast button, hint and focus colours in light and dark mode.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added
