@@ -68,6 +68,7 @@ MESSAGES = {
     "Loading model '{model}'…": "正在加载模型“{model}”…",
     "Transcribing…": "正在转录…",
     "GPU unavailable — falling back to CPU…": "GPU 不可用——改用 CPU…",
+    "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…": "未安装 GPU 支持（sudo snap install parrotia+cuda）——改用 CPU…",
     "Downloading model '{model}' — {percent}% of {size}…": "正在下载模型“{model}”——{percent}%（共 {size}）…",
     "Local processing": "本地处理",
     "Private audio": "音频私密",

@@ -272,6 +272,21 @@ _register_cuda_dll_dirs()
 _CUDA_ERROR_HINTS = ("cublas", "cudnn", "cuda", "cannot be loaded", "libcu", "gpu")
 
 
+def cuda_fallback_message() -> str:
+    """Status text shown when a GPU request has to run on the CPU instead.
+
+    Inside the Snap, CUDA needs the optional ``cuda`` component; the launcher
+    sets ``PARROTIA_CUDA_COMPONENT`` only when it is installed.
+    """
+    if os.environ.get("SNAP_NAME") == "parrotia" and not os.environ.get(
+        "PARROTIA_CUDA_COMPONENT"
+    ):
+        return t(
+            "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…"
+        )
+    return t("GPU unavailable — falling back to CPU…")
+
+
 def _is_cuda_error(exc: Exception) -> bool:
     """Heuristic: did this failure come from a missing/broken CUDA backend?"""
     message = str(exc).lower()
@@ -416,7 +431,7 @@ class Transcriber:
                 and device != "cpu"
                 and _is_cuda_error(exc)
             ):
-                report(0.0, t("GPU unavailable — falling back to CPU…"))
+                report(0.0, cuda_fallback_message())
                 self._model = None
                 self._model_key = None
                 return self._transcribe_once(
@@ -478,6 +493,9 @@ class Transcriber:
             report(0.0, t("Loading model '{model}'…", model=model))
         check_cancel()
         whisper = self._load_model(model, device, compute_type)
+        # _load_model quietly retries on the CPU when the GPU cannot load; say so.
+        if device != "cpu" and self._model_key and self._model_key[1] == "cpu":
+            report(0.0, cuda_fallback_message())
 
         report(0.05, t("Analyzing audio…"))
         check_cancel()

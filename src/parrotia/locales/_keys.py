@@ -75,6 +75,7 @@ UI_KEYS = (
     "Loading model '{model}'…",
     "Transcribing…",
     "GPU unavailable — falling back to CPU…",
+    "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…",
     "Downloading model '{model}' — {percent}% of {size}…",
     "Local processing",
     "Private audio",

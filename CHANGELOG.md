@@ -6,6 +6,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- NVIDIA GPU transcription in the Snap. The Snap's CTranslate2 is now built for
+  CUDA, and the optional `parrotia+cuda` component (about 550 MB) supplies cuBLAS,
+  so CPU-only installs stay small. Install it with
+  `sudo snap install parrotia+cuda`. Choosing `cuda` previously ran on the CPU
+  without saying so.
+- `parrotia.check` reports CUDA readiness and checks GPU inference with
+  `--model tiny --device cuda`.
+
+### Changed
+- When a requested GPU cannot load a model and ParrotIA uses the CPU, the
+  status line says so. Inside the Snap without the CUDA component, it shows the
+  install command.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added

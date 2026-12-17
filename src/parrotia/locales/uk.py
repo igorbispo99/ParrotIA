@@ -68,6 +68,7 @@ MESSAGES = {
     "Loading model '{model}'…": "Завантаження моделі «{model}»…",
     "Transcribing…": "Транскрипція…",
     "GPU unavailable — falling back to CPU…": "GPU недоступний — перехід на CPU…",
+    "GPU support is not installed (sudo snap install parrotia+cuda) — using CPU…": "Підтримку GPU не встановлено (sudo snap install parrotia+cuda) — використовується CPU…",
     "Downloading model '{model}' — {percent}% of {size}…": "Завантаження моделі «{model}» — {percent}% із {size}…",
     "Local processing": "Локальна обробка",
     "Private audio": "Приватне аудіо",

@@ -26,7 +26,14 @@ pip install "parrotia[cuda]"
 On Windows, ParrotIA adds CUDA wheel DLL directories to the search path at
 startup. On Linux, the CUDA shared libraries must be discoverable by the system
 loader. Set **Device → cuda** in the GUI or pass `--device cuda` on the CLI.
-If CUDA is unavailable, ParrotIA falls back to the CPU.
+If CUDA is unavailable, ParrotIA falls back to the CPU and says so in the status
+line.
+
+The Snap builds its CTranslate2 with CUDA and loads cuBLAS from the optional
+`cuda` component, so you install no wheels: run
+`sudo snap install parrotia+cuda`. Without the component, choosing `cuda` runs
+on the CPU and the status line shows that install command. To confirm the GPU
+works, run `parrotia.check --model tiny --device cuda`.
 
 ## Inference backends
 

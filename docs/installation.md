@@ -111,7 +111,16 @@ parrotia.gui
 
 Stable AMD64 and ARM64 packages are available. The Store selects the package
 for your CPU architecture; see the [Snap guide](../snap/README.md) for release details.
-The Snap uses CPU inference and strict confinement. Models download on first use.
+The Snap uses strict confinement and runs on the CPU by default. For an NVIDIA
+GPU, add the optional CUDA component (about 550 MB) and choose **Device → cuda**:
+
+```sh
+sudo snap install parrotia+cuda
+parrotia.check   # "cuda": shows the component, cuBLAS version and visible GPUs
+```
+
+It needs the host's NVIDIA driver, version 525 or newer (570 or newer for
+RTX 50-series GPUs). Models download on first use.
 To allow access to external drives, run `sudo snap connect parrotia:removable-media`.
 For scripts use `parrotia`; for package diagnostics use `parrotia.check`.
 
