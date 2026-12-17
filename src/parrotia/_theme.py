@@ -189,7 +189,7 @@ def apply_desktop_scale(root) -> None:
 def ui_family(root) -> str:
     if sys.platform == "win32":
         return "Segoe UI"
-    default = font.nametofont("TkDefaultFont", root=root).actual("family")
+    default = font.Font(root=root, name="TkDefaultFont", exists=True).actual("family")
     if sys.platform == "darwin":
         return default
     families = set(font.families(root))
