@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "파일…",
     "Choose output folder…": "출력 폴더 선택…",
     "Output folder (optional)": "출력 폴더(선택 사항)",
+    "Open folder when finished": "완료되면 폴더 열기",
     "Invalid input": "잘못된 입력",
     "Privacy": "개인정보 보호",
     "License and source": "라이선스 및 소스",

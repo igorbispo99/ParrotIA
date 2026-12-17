@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "Файлы…",
     "Choose output folder…": "Выберите папку для результатов…",
     "Output folder (optional)": "Папка для результатов (необязательно)",
+    "Open folder when finished": "Открыть папку по завершении",
     "Invalid input": "Недопустимый ввод",
     "Privacy": "Конфиденциальность",
     "License and source": "Лицензия и исходный код",

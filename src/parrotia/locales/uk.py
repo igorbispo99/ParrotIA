@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "Файли…",
     "Choose output folder…": "Виберіть теку для результатів…",
     "Output folder (optional)": "Тека для результатів (необов’язково)",
+    "Open folder when finished": "Відкрити теку після завершення",
     "Invalid input": "Недопустиме введення",
     "Privacy": "Конфіденційність",
     "License and source": "Ліцензія та вихідний код",

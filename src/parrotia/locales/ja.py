@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "ファイル…",
     "Choose output folder…": "出力フォルダーを選択…",
     "Output folder (optional)": "出力フォルダー（任意）",
+    "Open folder when finished": "完了後にフォルダーを開く",
     "Invalid input": "入力が無効です",
     "Privacy": "プライバシー",
     "License and source": "ライセンスとソース",

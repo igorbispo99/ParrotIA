@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "Dosyalar…",
     "Choose output folder…": "Çıktı klasörünü seçin…",
     "Output folder (optional)": "Çıktı klasörü (isteğe bağlı)",
+    "Open folder when finished": "Bitince klasörü aç",
     "Invalid input": "Geçersiz girdi",
     "Privacy": "Gizlilik",
     "License and source": "Lisans ve kaynak kodu",

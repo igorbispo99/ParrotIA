@@ -25,9 +25,10 @@ import customtkinter as ctk
 from PIL import Image
 from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 
-from . import _dialogs, formats
+from . import _dialogs, _settings, formats
 from .i18n import language_label, set_language, t
 from ._inputs import collect_audio_files, resolve_inputs
+from ._reveal import show_files_later
 from ._theme import (
     BADGES,
     TEAL_DARK,
@@ -263,9 +264,23 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
             pady=(px(4), px(12)),
         )
         out_row.grid_columnconfigure(0, weight=1)
+        out_heading = ttk.Frame(out_row)
+        out_heading.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, px(3)))
+        out_heading.grid_columnconfigure(0, weight=1)
         ttk.Label(
-            out_row, text=t("Output folder (optional)"), style="Muted.TLabel"
-        ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, px(3)))
+            out_heading, text=t("Output folder (optional)"), style="Muted.TLabel"
+        ).grid(row=0, column=0, sticky="w")
+        self.open_folder_var = BooleanVar(
+            master=self, value=_settings.get("open_folder")
+        )
+        ttk.Checkbutton(
+            out_heading,
+            name="open_folder",
+            text=t("Open folder when finished"),
+            variable=self.open_folder_var,
+            command=lambda: _settings.save("open_folder", self.open_folder_var.get()),
+            takefocus=True,
+        ).grid(row=0, column=1, sticky="e")
         self.outdir_entry = ttk.Entry(
             out_row, name="output_folder", takefocus=True, font=theme.font
         )
@@ -845,6 +860,8 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
             self._on_file_done(event[1], event[2])
         elif kind == "batch_done":
             self._on_batch_done(event[1], event[2], event[3])
+        elif kind == "not_shown":
+            messagebox.showinfo(event[1], event[2])
         elif kind == "cancelled":
             if self._downloading:
                 self._downloading = False
@@ -872,6 +889,22 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
             text = f"▸ {source.name}\n\n{text}"
         self._set_preview(text)
 
+    def _show_saved(self, written: "list[Path]", title: str, message: str) -> None:
+        """Select the new files in their folder, or list them in a message.
+
+        The message is for users who turned the folder off, and for desktops
+        where it cannot be opened.
+        """
+        if not self.open_folder_var.get():
+            messagebox.showinfo(title, message)
+            return
+
+        def done(shown: bool) -> None:
+            if not shown:
+                self._events.put(("not_shown", title, message))
+
+        show_files_later(written, done)
+
     def _on_batch_done(self, written: "list[Path]", errors: list, total: int) -> None:
         self._set_running(False)
         self.progress.set(1.0)
@@ -881,7 +914,8 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
             self._set_status(
                 t("Done. Saved: {files}", files=", ".join(p.name for p in written))
             )
-            messagebox.showinfo(
+            self._show_saved(
+                written,
                 t("Transcription complete"),
                 t("Saved files:\n{files}", files="\n".join(str(p) for p in written)),
             )
@@ -909,10 +943,14 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
                 saved=len(written),
             )
         ]
-        if errors:
-            lines.append("")
-            lines.append(t("Failed:"))
-            lines.extend(f"  • {src.name}: {msg}" for src, msg in errors)
+        if not errors:
+            self._show_saved(written, t("Batch complete"), "\n".join(lines))
+            return
+        lines.append("")
+        lines.append(t("Failed:"))
+        lines.extend(f"  • {src.name}: {msg}" for src, msg in errors)
+        if written and self.open_folder_var.get():
+            show_files_later(written)
         messagebox.showinfo(t("Batch complete"), "\n".join(lines))
 
     # -------------------------------------------------------------- state ---

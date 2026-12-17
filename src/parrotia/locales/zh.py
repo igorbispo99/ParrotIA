@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "文件…",
     "Choose output folder…": "选择输出文件夹…",
     "Output folder (optional)": "输出文件夹（可选）",
+    "Open folder when finished": "完成后打开文件夹",
     "Invalid input": "输入无效",
     "Privacy": "隐私",
     "License and source": "许可证与源代码",

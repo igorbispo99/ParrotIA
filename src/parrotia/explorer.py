@@ -18,7 +18,8 @@ import time
 import uuid
 from pathlib import Path
 
-from . import formats
+from . import _settings, formats
+from ._reveal import show_files_later
 from .i18n import t
 from .transcriber import SUPPORTED_EXTENSIONS, Transcriber, TranscriptionCancelled
 
@@ -219,6 +220,7 @@ def _make_window(requests: ExplorerQueue):
             self.worker: threading.Thread | None = None
             self.closing = False
             self.saved = self.failed = 0
+            self.unshown: list[str] = []  # saved since the folder last opened
 
             theme = self._control_theme = ControlTheme(self)
             px = theme.px
@@ -316,6 +318,7 @@ def _make_window(requests: ExplorerQueue):
                         self.progress.set(fraction)
                     elif event[0] == "saved":
                         self.saved += 1
+                        self.unshown.append(event[1])
                         self._append(t("Saved: {path}", path=event[1]))
                     elif event[0] == "failed":
                         self.failed += 1
@@ -349,6 +352,11 @@ def _make_window(requests: ExplorerQueue):
                     )
                     self.worker.start()
                 else:
+                    if self.unshown:
+                        # Follows the main window's "Open folder" checkbox.
+                        if not self.cancel.is_set() and _settings.get("open_folder"):
+                            show_files_later(self.unshown)
+                        self.unshown = []
                     summary = (
                         "Cancelled · {saved} saved · {failed} failed"
                         if self.cancel.is_set()

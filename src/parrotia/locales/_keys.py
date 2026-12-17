@@ -85,6 +85,7 @@ UI_KEYS = (
     "Files…",
     "Choose output folder…",
     "Output folder (optional)",
+    "Open folder when finished",
     "Invalid input",
     "Privacy",
     "License and source",

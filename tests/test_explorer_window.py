@@ -42,3 +42,33 @@ def test_window_uses_native_widgets_and_reports_completion():
             stack.extend(widget.winfo_children())
     finally:
         window.destroy()
+
+
+@pytest.mark.parametrize(
+    "cancelled,enabled", [(False, True), (True, True), (False, False)]
+)
+def test_saved_files_are_shown_once_when_the_queue_finishes(
+    monkeypatch, cancelled, enabled
+):
+    from parrotia.explorer import _make_window
+
+    shown = Mock()
+    monkeypatch.setattr("parrotia.explorer.show_files_later", shown)
+    monkeypatch.setattr("parrotia.explorer._settings.get", lambda name: enabled)
+    requests = Mock()
+    requests.take.return_value = []
+    window = _make_window(requests)
+    try:
+        window.withdraw()
+        for name in ("one.txt", "two.txt"):
+            window.events.put(("saved", name))
+        if cancelled:
+            window.cancel.set()
+        window._poll()
+        window._poll()
+        if cancelled or not enabled:
+            shown.assert_not_called()
+        else:
+            shown.assert_called_once_with(["one.txt", "two.txt"])
+    finally:
+        window.destroy()

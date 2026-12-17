@@ -12,6 +12,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   dropped in the window, and your media player stays the default. The Windows installer keeps its one-click
   **Transcribe on Parrot** action, and the DEB and RPM packages add the same
   action to KDE's Dolphin.
+- When a transcription finishes, the output folder opens with the new files
+  selected (GNOME Files and the Snap can select only one). Untick
+  **Open folder when finished** to turn it off; the choice is remembered. This replaces the "Saved files" pop-up, which now appears only if this
+  is turned off, the folder cannot be opened or some files failed.
 
 ### Changed
 - Rebuild the desktop and Explorer windows from native ttk widgets with

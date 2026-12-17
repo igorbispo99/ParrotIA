@@ -78,6 +78,7 @@ MESSAGES = {
     "Files…": "Fichiers…",
     "Choose output folder…": "Choisir le dossier de sortie…",
     "Output folder (optional)": "Dossier de sortie (facultatif)",
+    "Open folder when finished": "Ouvrir le dossier à la fin",
     "Invalid input": "Entrée non valide",
     "Privacy": "Confidentialité",
     "License and source": "Licence et code source",
