@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-18
+
 ### Added
 - Experimental NVIDIA GPU transcription in the Microsoft Store edition and in
   new GPU editions of the Windows installer
@@ -22,6 +24,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   instead of also cuDNN (about 700 MB) and the CUDA runtime, which CTranslate2
   4.6.3 and later do not use. On Linux it now works without setting
   `LD_LIBRARY_PATH`: ParrotIA loads the wheel's cuBLAS before the first GPU model.
+
+### Fixed
+- Fix half-sized text on 200% HiDPI Linux desktops in the Snap (`core24`'s Tk
+  8.6.14 draws negative pixel font sizes literally instead of scaling them with
+  `Xft.dpi`). ParrotIA now measures how Tk renders pixel vs point fonts instead
+  of assuming Xft enlarges them.
+- Fix "File or folder not found" when picking files through the XDG portal in
+  the Snap by naming the Snap desktop entry `gui.desktop` to match `apps.gui`
+  and setting `common-id`, so `snapd` reports a valid `DesktopFile` and the
+  document portal grants access to `snap.parrotia`.
 
 ## [1.7.1] - 2026-12-17
 
