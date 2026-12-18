@@ -28,7 +28,7 @@ import filetypes  # noqa: E402
 from parrotia.i18n import UI_LANGUAGES  # noqa: E402
 
 LINUX = ROOT / "packaging/linux"
-SNAP_DESKTOP = ROOT / "snap/gui/parrotia.desktop"
+SNAP_DESKTOP = ROOT / "snap/gui/gui.desktop"
 DESKTOP_FILES = (
     LINUX / "io.github.igorbispo99.ParrotIA.desktop",
     LINUX / "parrotia.desktop",

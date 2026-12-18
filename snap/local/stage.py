@@ -91,7 +91,7 @@ def stage(source: Path, install: Path) -> None:
     shutil.copy2(source / "snap/local/fonts.conf", fontconfig)
     desktop = install / "usr/share/applications/parrotia.desktop"
     desktop.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source / "snap/gui/parrotia.desktop", desktop)
+    shutil.copy2(source / "snap/gui/gui.desktop", desktop)
     docs = install / "share/doc/parrotia"
     docs.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source / "LICENSE", docs / "LICENSE")

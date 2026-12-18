@@ -53,8 +53,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y desktop-file-utils xvfb xauth espeak-ng ffmpeg squashfs-tools dbus-x11 python3-dbus python3-gi
-          sed 's|${SNAP}|/snap/parrotia/current|g' snap/gui/parrotia.desktop > /tmp/parrotia.desktop
-          desktop-file-validate /tmp/parrotia.desktop
+          sed 's|${SNAP}|/snap/parrotia/current|g' snap/gui/gui.desktop > /tmp/gui.desktop
+          desktop-file-validate /tmp/gui.desktop
           sh -n snap/local/command-chain
       - uses: snapcore/action-build@v1
         id: snapcraft
@@ -72,7 +72,7 @@ jobs:
         run: |
           HF_HUB_OFFLINE=1 parrotia.check
           timeout 120s xvfb-run -a -s "-screen 0 1280x1024x24 -ac" env XAUTHORITY= parrotia.check --gui
-          test -f /var/lib/snapd/desktop/applications/parrotia_parrotia.desktop
+          test -f /var/lib/snapd/desktop/applications/parrotia_gui.desktop
       - name: Check bundled fonts at normal and high DPI with no server font paths
         run: |
           mkdir -p dist/snap-review
