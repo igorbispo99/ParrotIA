@@ -4,8 +4,9 @@ Run with Ubuntu 24.04 / Python 3.12. Original archives, build commands and
 upstream notices are retained in the resulting Snap, alongside dynamic libraries.
 
 CTranslate2 is also compiled for NVIDIA GPUs with a hash-pinned CUDA toolkit.
-It loads cuBLAS only when a GPU is used, so the Snap works without it; cuBLAS
-itself is staged into ``cuda-component/`` for the optional ``cuda`` component.
+It loads cuBLAS only when a GPU is used, so the Snap still runs on the CPU
+alone; cuBLAS is staged into ``cuda-component/``, which snapcraft.yaml moves to
+``lib/cuda`` in the Snap.
 """
 
 from __future__ import annotations
@@ -22,8 +23,8 @@ import venv
 import zipfile
 from pathlib import Path
 
-# Libraries the CPU-only Snap must never require at load time: they come from
-# the optional component or the host's NVIDIA driver.
+# Libraries CTranslate2 must never require at load time: cuBLAS is loaded on
+# first GPU use and the driver comes from the host.
 CUDA_RUNTIME_LIBRARIES = ("libcublas", "libcudart", "libcuda.", "libcudnn", "libnccl")
 CUBLAS_LIBRARIES = ("libcublas.so.12", "libcublasLt.so.12")
 
@@ -79,7 +80,7 @@ def cuda_platform(lock: dict, platform: str) -> dict:
 
 
 def stage_cublas(wheel: Path, include: Path, component: Path, notices: Path) -> None:
-    """Take cuBLAS headers for the build and its runtime for the component.
+    """Take cuBLAS headers for the build and its runtime for the Snap.
 
     Only named members are read, so the wheel cannot write elsewhere. NVIDIA's
     libraries are copied unmodified, as their license requires.

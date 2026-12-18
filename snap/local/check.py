@@ -257,7 +257,7 @@ def provenance() -> dict:
 
 
 def cuda_status() -> dict:
-    """GPU readiness without needing a GPU: build flags, component and cuBLAS."""
+    """GPU readiness without needing a GPU: build flags and bundled cuBLAS."""
     import ctranslate2
 
     docs = Path(os.environ["SNAP"]) / "share/doc/parrotia/native"
@@ -268,28 +268,27 @@ def cuda_status() -> dict:
         "WITH_CUDNN:BOOL=OFF",
     ):
         assert flag in flags, f"CTranslate2 not built with {flag}"
-    component = os.environ.get("PARROTIA_CUDA_COMPONENT") or None
-    status = {
+    snap = Path(os.environ["SNAP"])
+    notices = snap / "share/doc/parrotia-cuda"
+    assert (notices / "NVIDIA-CUDA-EULA.txt").is_file(), notices
+    expected = json.loads((notices / "cuda-sources.json").read_text())
+    # Resolved through LD_LIBRARY_PATH, as CTranslate2 itself loads it.
+    cublas = ctypes.CDLL("libcublas.so.12")
+    version = []
+    for prop in range(3):  # major, minor, patch
+        value = ctypes.c_int()
+        assert cublas.cublasGetProperty(prop, ctypes.byref(value)) == 0, prop
+        version.append(value.value)
+    assert expected["cublas_version"].split(".")[:2] == [str(v) for v in version[:2]], (
+        expected["cublas_version"],
+        version,
+    )
+    return {
         "ctranslate2_cuda_build": True,
-        "component": component,
+        "cublas": ".".join(map(str, version)),
+        "cublas_dir": str(snap / "lib/cuda"),
         "devices": ctranslate2.get_cuda_device_count(),
     }
-    if component:
-        notices = Path(component) / "share/doc/parrotia-cuda"
-        assert (notices / "NVIDIA-CUDA-EULA.txt").is_file(), notices
-        expected = json.loads((notices / "cuda-sources.json").read_text())
-        # Resolved through LD_LIBRARY_PATH, as CTranslate2 itself loads it.
-        cublas = ctypes.CDLL("libcublas.so.12")
-        version = []
-        for prop in range(3):  # major, minor, patch
-            value = ctypes.c_int()
-            assert cublas.cublasGetProperty(prop, ctypes.byref(value)) == 0, prop
-            version.append(value.value)
-        status["cublas"] = ".".join(map(str, version))
-        assert expected["cublas_version"].split(".")[:2] == [
-            str(v) for v in version[:2]
-        ], (expected["cublas_version"], version)
-    return status
 
 
 def main() -> None:
@@ -300,7 +299,7 @@ def main() -> None:
         "--device",
         choices=["cpu", "cuda"],
         default="cpu",
-        help="Device for --model; cuda requires the parrotia+cuda component",
+        help="Device for --model; cuda needs an NVIDIA GPU and the host driver",
     )
     parser.add_argument(
         "--exercise-desktop", type=Path, help="Use the isolated QA portal"
@@ -363,8 +362,6 @@ def main() -> None:
         from faster_whisper import WhisperModel
 
         if args.device == "cuda":
-            if not report["cuda"]["component"]:
-                raise SystemExit("Install GPU support: sudo snap install parrotia+cuda")
             if not report["cuda"]["devices"]:
                 raise SystemExit(
                     "No NVIDIA GPU is visible. Check the host driver (nvidia-smi) "

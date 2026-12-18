@@ -141,9 +141,7 @@ def test_launcher_uses_persistent_cache_and_preserves_arguments(tmp_path, triple
         os.environ,
         SNAP=str(snap),
         SNAP_USER_COMMON=str(common),
-        SNAP_COMPONENTS=str(tmp_path / "no components"),
         SNAP_LIBRARY_PATH="/var/lib/snapd/lib/gl",
-        PARROTIA_CUDA_COMPONENT="/inherited/must/be/cleared",
         LD_LIBRARY_PATH="/inherited/library",
         FONTCONFIG_FILE="/broken/host/fonts.conf",
         FONTCONFIG_PATH="/broken/host/fonts",
@@ -154,7 +152,7 @@ def test_launcher_uses_persistent_cache_and_preserves_arguments(tmp_path, triple
             str(ROOT / "snap/local/command-chain"),
             "/bin/sh",
             "-c",
-            'printf "%s\\n" "$HF_HUB_CACHE" "$HF_HUB_DISABLE_TELEMETRY" "$PYTHONNOUSERSITE" "$1" "$LD_LIBRARY_PATH" "$FONTCONFIG_FILE" "$FONTCONFIG_PATH" "[$PARROTIA_CUDA_COMPONENT]"',
+            'printf "%s\\n" "$HF_HUB_CACHE" "$HF_HUB_DISABLE_TELEMETRY" "$PYTHONNOUSERSITE" "$1" "$LD_LIBRARY_PATH" "$FONTCONFIG_FILE" "$FONTCONFIG_PATH"',
             "check",
             "audio with spaces.wav",
         ],
@@ -168,60 +166,64 @@ def test_launcher_uses_persistent_cache_and_preserves_arguments(tmp_path, triple
         "1",
         "1",
         "audio with spaces.wav",
-        f"{snap}/usr/lib:{native}:/inherited/library",
+        f"{snap}/usr/lib:{native}:{snap}/lib/cuda:/var/lib/snapd/lib/gl"
+        ":/inherited/library",
         f"{snap}/etc/fonts/parrotia.conf",
         f"{snap}/etc/fonts",
-        "[]",
     ]
     assert (common / "huggingface/hub").is_dir()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Run POSIX launcher checks on Linux")
-def test_launcher_adds_cuda_component_and_host_driver(tmp_path):
+@pytest.mark.parametrize(
+    "driver, expected",
+    [
+        (None, "/var/lib/snapd/lib/gl"),
+        (
+            "/var/lib/snapd/lib/gl:/var/lib/snapd/lib/gl32",
+            "/var/lib/snapd/lib/gl:/var/lib/snapd/lib/gl32",
+        ),
+    ],
+)
+def test_launcher_adds_bundled_cublas_and_host_driver(tmp_path, driver, expected):
     snap = tmp_path / "snap"
     (snap / "usr/lib").mkdir(parents=True)
-    components = tmp_path / "components/42"
-    (components / "cuda/lib").mkdir(parents=True)
-    env = dict(
-        os.environ,
-        SNAP=str(snap),
-        SNAP_USER_COMMON=str(tmp_path / "common"),
-        SNAP_COMPONENTS=str(components),
-        SNAP_LIBRARY_PATH="/var/lib/snapd/lib/gl:/var/lib/snapd/lib/gl32",
-    )
+    env = dict(os.environ, SNAP=str(snap), SNAP_USER_COMMON=str(tmp_path / "common"))
     env.pop("LD_LIBRARY_PATH", None)
+    env.pop("SNAP_LIBRARY_PATH", None)
+    if driver:
+        env["SNAP_LIBRARY_PATH"] = driver
     result = subprocess.run(
         [
             "sh",
             str(ROOT / "snap/local/command-chain"),
             "/bin/sh",
             "-c",
-            'printf "%s\\n" "$LD_LIBRARY_PATH" "$PARROTIA_CUDA_COMPONENT"',
+            'printf "%s\\n" "$LD_LIBRARY_PATH"',
         ],
         env=env,
         text=True,
         capture_output=True,
         check=True,
     )
-    assert result.stdout.splitlines() == [
-        f"{snap}/usr/lib:{components}/cuda/lib"
-        ":/var/lib/snapd/lib/gl:/var/lib/snapd/lib/gl32",
-        f"{components}/cuda",
-    ]
+    assert result.stdout.splitlines() == [f"{snap}/usr/lib:{snap}/lib/cuda:{expected}"]
 
 
-def test_cuda_component_matches_its_pinned_inputs():
+def test_bundled_cublas_matches_its_pinned_inputs():
     yaml = pytest.importorskip("yaml")
 
     project = yaml.safe_load((ROOT / "snap/snapcraft.yaml").read_text())
     lock = json.loads((ROOT / "snap/cuda-sources.json").read_text())
-    component = project["components"]["cuda"]
-    assert component["type"] == "standard"
-    assert str(component["version"]) == lock["cublas_version"]
+    # The Store has not enabled components for parrotia; cuBLAS ships inside.
+    assert "components" not in project
     assert set(lock["platforms"]) == set(project["platforms"])
     organize = project["parts"]["native-runtime"]["organize"]
-    assert set(organize.values()) == {"(component/cuda)/lib", "(component/cuda)/share"}
-    assert "-cuda-component" in project["parts"]["native-runtime"]["prime"]
+    assert organize == {
+        "cuda-component/lib": "lib/cuda",
+        "cuda-component/share/doc/parrotia-cuda": "share/doc/parrotia-cuda",
+    }
+    launcher = (ROOT / "snap/local/command-chain").read_text()
+    assert '"$native_libraries:$SNAP/lib/cuda"' in launcher
     for app in project["apps"].values():
         assert "opengl" in app["plugs"]
     versions = None
