@@ -252,3 +252,19 @@ def test_bundled_cublas_matches_its_pinned_inputs():
     assert {"ctranslate2/third_party/thrust", "ctranslate2/third_party/cutlass"} <= (
         destinations
     )
+
+
+def test_gui_desktop_file_matches_snap_app_name():
+    """snapd's portal-info resolves DesktopFile from meta/gui/<app>.desktop."""
+    yaml = pytest.importorskip("yaml")
+    from configparser import ConfigParser
+
+    project = yaml.safe_load((ROOT / "snap/snapcraft.yaml").read_text(encoding="utf-8"))
+    assert "gui" in project["apps"]
+    assert project["apps"]["gui"]["common-id"] == "io.github.igorbispo99.ParrotIA"
+    desktop_path = ROOT / "snap/gui/gui.desktop"
+    assert desktop_path.is_file()
+    assert not (ROOT / "snap/gui/parrotia.desktop").exists()
+    desktop = ConfigParser(interpolation=None)
+    desktop.read(desktop_path, encoding="utf-8")
+    assert desktop["Desktop Entry"]["Exec"].startswith("parrotia.gui")

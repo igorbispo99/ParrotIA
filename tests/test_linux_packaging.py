@@ -53,3 +53,40 @@ def test_native_package_metadata(tmp_path, machine, deb, rpm):
 def test_unsupported_architecture():
     with pytest.raises(ValueError, match="Unsupported Linux architecture"):
         MODULE["package_architectures"]("armv7l")
+
+
+@pytest.mark.parametrize(
+    "name,other", [("parrotia", "parrotia-cuda"), ("parrotia-cuda", "parrotia")]
+)
+def test_editions_replace_each_other(tmp_path, name, other):
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    output = tmp_path / "out"
+    output.mkdir()
+    seen = {}
+
+    def package(command, **kwargs):
+        if command[0] == "dpkg-deb":
+            seen["control"] = (stage / "DEBIAN/control").read_text()
+            seen["deb"] = Path(command[-1]).name
+        else:
+            seen["spec"] = Path(command[-1]).read_text()
+            artifact = (
+                tmp_path
+                / "rpmbuild/RPMS/x86_64"
+                / f"{name}-{MODULE['__version__']}-1.x86_64.rpm"
+            )
+            artifact.parent.mkdir(parents=True, exist_ok=True)
+            artifact.write_bytes(b"package")
+
+    with patch("subprocess.run", side_effect=package):
+        MODULE["build_rpm"](stage, output, tmp_path, "x86_64", name)
+        MODULE["build_deb"](stage, output, "amd64", name)
+    assert f"Package: {name}\n" in seen["control"]
+    assert f"Conflicts: {other}\nReplaces: {other}\n" in seen["control"]
+    assert seen["deb"] == f"{name}_{MODULE['__version__']}_amd64.deb"
+    assert f"Name: {name}\n" in seen["spec"]
+    assert f"Conflicts: {other}\n" in seen["spec"]
+    gpu = "GPU edition" in seen["control"]
+    assert gpu == (name == "parrotia-cuda")
+    assert ("GPU edition" in seen["spec"]) == gpu

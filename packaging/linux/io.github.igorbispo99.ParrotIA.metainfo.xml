@@ -238,6 +238,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.7.2" date="2026-12-18">
+      <description>
+        <p>Experimental NVIDIA GPU transcription in the Microsoft Store edition, new Windows and x86-64 Linux GPU packages, and a slimmer pip CUDA extra.</p>
+        <p>Fixed Snap text scaling on HiDPI Linux desktops and portal file selection inside the Snap.</p>
+      </description>
+    </release>
     <release version="1.7.1" date="2026-12-17">
       <description>
         <p>A faster, native interface that resizes smoothly and uses your desktop's own file dialogs.</p>

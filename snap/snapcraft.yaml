@@ -43,6 +43,7 @@ apps:
   gui:
     command: bin/python3 $SNAP/share/parrotia/launcher.py
     command-chain: [bin/parrotia-env]
+    common-id: io.github.igorbispo99.ParrotIA
     plugs: [home, network, removable-media, x11, desktop, opengl]
   check:
     command: bin/python3 $SNAP/share/parrotia/check.py

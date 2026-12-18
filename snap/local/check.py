@@ -19,7 +19,7 @@ def desktop_identity(app) -> dict:
     from configparser import ConfigParser
 
     desktop = ConfigParser(interpolation=None)
-    desktop.read(Path(os.environ["SNAP"]) / "meta/gui/parrotia.desktop")
+    desktop.read(Path(os.environ["SNAP"]) / "meta/gui/gui.desktop")
     expected = desktop["Desktop Entry"]["StartupWMClass"]
     actual = app.winfo_class()
     if actual != expected:

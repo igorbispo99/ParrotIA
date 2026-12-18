@@ -3,7 +3,7 @@
 Status: stable-grade package for amd64 and arm64 on core24. Strict confinement, CPU inference,
 and NVIDIA GPU inference with the bundled cuBLAS (see below).
 CI builds the snap but never uploads it; store uploads are done manually with `snapcraft upload`.
-The snap version follows `parrotia.__version__` (currently 1.7.1). The snap bundles
+The snap version follows `parrotia.__version__` (currently 1.7.2). The snap bundles
 faster-whisper, so it uses the default backend; the whisper.cpp backend is used only
 where faster-whisper is missing, such as the Fedora package.
 

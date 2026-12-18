@@ -32,7 +32,15 @@ OutputDir=..\..\dist\installer-check
 OutputBaseFilename=ParrotIA-InstallerCheck
 #else
 OutputDir=..\..\dist\installer
+#ifdef CudaEdition
+; GPU edition: the same app plus NVIDIA cuBLAS in {app}\cuda. It shares the
+; AppId above, so it and the CPU edition replace each other in place.
+OutputBaseFilename=ParrotIA-{#AppVersion}-windows-x64-cuda-setup
+; Compress the ~790 MB of cuBLAS in parallel blocks.
+LZMANumBlockThreads=4
+#else
 OutputBaseFilename=ParrotIA-{#AppVersion}-windows-x64-setup
+#endif
 #endif
 Compression=lzma2
 SolidCompression=yes
@@ -48,6 +56,10 @@ LanguageDetectionMethod=uilanguage
 [Tasks]
 Name: desktopicon; Description: "{cm:TaskDesktopIcon}"; GroupDescription: "{cm:TaskShortcutsGroup}"
 Name: explorer; Description: "{cm:TaskExplorer}"; GroupDescription: "{cm:TaskExplorerGroup}"
+
+[InstallDelete]
+; Switching to the CPU edition (or a newer cuBLAS) must not leave old libraries.
+Type: filesandordirs; Name: "{app}\cuda"
 
 [Files]
 Source: "..\..\dist\ParrotIA\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

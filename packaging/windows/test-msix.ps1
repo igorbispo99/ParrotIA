@@ -52,6 +52,30 @@ try {
     if ($data.samples -ne 1600) { throw "Packaged app did not decode audio correctly" }
     Write-Host "Packaged smoke test passed: $($data | ConvertTo-Json -Compress)"
 
+    # Packaged apps ignore PATH, so the bundled cuBLAS is loaded by full path
+    # from the read-only package folder. Prove that works under package
+    # identity and that CTranslate2's open by name gets that copy (no GPU needed).
+    $cudaReport = Join-Path $testRoot "packaged-check-cuda.json"
+    Remove-Item -LiteralPath $cudaReport -ErrorAction SilentlyContinue
+    Invoke-CommandInDesktopPackage -PackageFamilyName $installed.PackageFamilyName `
+        -AppId "ParrotIA" -PreventBreakaway `
+        -Command (Join-Path $installed.InstallLocation "parrotia-gui.exe") `
+        -Args ('--check-cuda "' + $cudaReport + '"')
+    $deadline = (Get-Date).AddSeconds(120)
+    while (-not (Test-Path -LiteralPath $cudaReport) -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 2
+    }
+    if (-not (Test-Path -LiteralPath $cudaReport)) { throw "Packaged app wrote no --check-cuda report" }
+    $cudaText = Get-Content -LiteralPath $cudaReport -Raw
+    try { $cudaData = $cudaText | ConvertFrom-Json } catch { throw "Packaged --check-cuda failed: $cudaText" }
+    if (-not $cudaData.bundled -or -not $cudaData.by_name_matches) {
+        throw "Packaged app did not load its bundled cuBLAS: $cudaText"
+    }
+    if (-not $cudaData.directory.StartsWith($installed.InstallLocation, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Packaged app loaded cuBLAS from outside the package: $($cudaData.directory)"
+    }
+    Write-Host "Packaged cuBLAS check passed: $($cudaData | ConvertTo-Json -Compress)"
+
     # docs/privacy.md says models stay in the Hugging Face cache in the user's
     # profile folder, which is not redirected into package storage. Verify it: a
     # process inside the package writes a file there, and it must be visible outside.

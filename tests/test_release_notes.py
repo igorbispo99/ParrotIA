@@ -84,3 +84,28 @@ def test_windows_row_recommends_the_store_over_the_unsigned_installer():
     assert store < installer
     assert "https://apps.microsoft.com/detail/9NXSSCQKW2XR" in body
     assert "/v2.0.0/ParrotIA-2.0.0-windows-x64-setup.exe" in body
+
+
+def test_gpu_editions_get_their_own_rows():
+    assets = [
+        "ParrotIA-2.0.0-windows-x64-setup.exe",
+        "ParrotIA-2.0.0-windows-x64-cuda-setup.exe",
+        "parrotia_2.0.0_amd64.deb",
+        "parrotia-cuda_2.0.0_amd64.deb",
+        "parrotia-2.0.0-1.x86_64.rpm",
+        "parrotia-cuda-2.0.0-1.x86_64.rpm",
+    ]
+    body = render(CHANGELOG, "2.0.0", assets)
+    for asset in assets:
+        assert body.count(f"/{asset})") == 1
+    rows = body.splitlines()
+
+    def row(asset):
+        return next(line for line in rows if f"/{asset})" in line)
+
+    assert "NVIDIA GPU edition" in row("ParrotIA-2.0.0-windows-x64-cuda-setup.exe")
+    assert "NVIDIA GPU edition" in row("parrotia-cuda_2.0.0_amd64.deb")
+    assert "NVIDIA GPU edition" in row("parrotia-cuda-2.0.0-1.x86_64.rpm")
+    assert "NVIDIA GPU edition" not in row("ParrotIA-2.0.0-windows-x64-setup.exe")
+    assert "NVIDIA GPU edition" not in row("parrotia_2.0.0_amd64.deb")
+    assert body.count("Microsoft Store (recommended)") == 1

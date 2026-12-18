@@ -6,6 +6,10 @@ package identity (name and publisher) is assigned by Partner Center when the
 product name is reserved; pass those values with the options below or the
 MSIX_IDENTITY_NAME, MSIX_PUBLISHER and MSIX_PUBLISHER_DISPLAY_NAME variables.
 `--test-package` uses placeholder values for CI and local sideload tests only.
+
+The package includes NVIDIA's pinned cuBLAS in `cuda/` (packaging/cuda_libs.py),
+so NVIDIA GPU users of the Store edition need nothing else. `--no-cuda` leaves it
+out, for quick local layouts only.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "packaging"))
 
 from parrotia import __version__  # noqa: E402
+import cuda_libs  # noqa: E402
 import filetypes  # noqa: E402
 import l10n  # noqa: E402
 
@@ -168,6 +173,11 @@ def main() -> None:
         help="Use placeholder identity values; the result cannot be submitted.",
     )
     parser.add_argument("--layout-only", action="store_true", help="Skip makeappx.")
+    parser.add_argument(
+        "--no-cuda",
+        action="store_true",
+        help="Leave out NVIDIA cuBLAS (not for Store submissions).",
+    )
     parser.add_argument("--makeappx", help="Path to makeappx.exe.")
     args = parser.parse_args()
 
@@ -188,6 +198,12 @@ def main() -> None:
     except ValueError as error:
         parser.error(str(error))
     build_layout(args.bundle, args.layout_dir, manifest)
+    cuda_dir = args.layout_dir / cuda_libs.BUNDLED_FOLDER
+    if args.no_cuda:
+        shutil.rmtree(cuda_dir, ignore_errors=True)
+    else:
+        cuda_libs.fetch("windows-x64", cuda_dir)
+        cuda_libs.guard(args.layout_dir)
     print(f"Layout: {args.layout_dir}")
     if args.layout_only:
         return

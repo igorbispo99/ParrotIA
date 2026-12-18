@@ -122,9 +122,7 @@ def _blend(color: str, over: str, alpha: float) -> str:
 
 def _xft_dpi(root) -> "float | None":
     """The desktop's ``Xft.dpi`` resource, which GNOME/KDE set when scaled."""
-    name = ctypes.util.find_library("X11")
-    if not name:
-        return None
+    name = ctypes.util.find_library("X11") or "libX11.so.6"
     x11 = ctypes.CDLL(name)
     x11.XOpenDisplay.restype = ctypes.c_void_p
     x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
@@ -150,14 +148,11 @@ def _xft_dpi(root) -> "float | None":
     return None
 
 
-def x11_text_factor(root) -> float:
-    """How much larger than requested Tk draws text on a scaled X11 desktop.
+def x11_desktop_scale(root) -> float:
+    """The X11 desktop's scale factor from ``Xft.dpi``, or 1 on other platforms.
 
-    Tk turns pixel font sizes into points at its own 96 dpi, and Xft draws
-    those points at ``Xft.dpi`` (192 on a 200% GNOME desktop). Text is then
-    scaled by the desktop while CustomTkinter's widget scale stays at 1, so
-    padding and images were half the size of the text. Windows and macOS
-    report their scale to CustomTkinter directly; there the factor is 1.
+    GNOME and KDE advertise the desktop scale through ``Xft.dpi`` (192 on a
+    200% desktop) while CustomTkinter's Linux scaling stays at 1.
     """
     try:
         if root.tk.call("tk", "windowingsystem") != "x11":
@@ -172,9 +167,39 @@ def x11_text_factor(root) -> float:
     return round(factor, 2) if 1.1 <= factor <= 4 else 1.0
 
 
+def x11_text_factor(root, *, family: "str | None" = None) -> float:
+    """How much larger than requested Tk draws pixel-sized fonts on X11.
+
+    Newer Tk/Xft builds convert negative pixel sizes into points at Tk's own
+    96 dpi and let Xft draw them at ``Xft.dpi`` (2x larger on a 200% desktop).
+    Older builds (such as core24's Tk 8.6.14 in the Snap) pass negative sizes
+    to Xft as literal pixels, so text is not enlarged by Xft at all. Measure
+    a pixel font against the equivalent point font to tell which one this Tk
+    does, instead of guessing from ``Xft.dpi`` alone.
+    """
+    desktop = x11_desktop_scale(root)
+    if desktop == 1.0:
+        return 1.0
+    try:
+        tk_scaling = float(root.tk.call("tk", "scaling"))
+        points = max(1, round(100 / tk_scaling))
+        kwargs = {"root": root}
+        if family:
+            kwargs["family"] = family
+        px_height = font.Font(size=-100, **kwargs).metrics("linespace")
+        pt_height = font.Font(size=points, **kwargs).metrics("linespace")
+        if not px_height or not pt_height:
+            return 1.0
+        factor = desktop * (px_height / pt_height)
+    except Exception:  # noqa: BLE001 -- keep Tk's defaults
+        return 1.0
+    # Ignore rounding noise and implausible values.
+    return round(factor, 2) if 1.1 <= factor <= 4 else 1.0
+
+
 def apply_desktop_scale(root) -> None:
     """Scale the whole UI with the X11 desktop, as Windows/macOS already do."""
-    factor = x11_text_factor(root)
+    factor = x11_desktop_scale(root)
     if factor != 1.0:
         ctk.set_widget_scaling(factor)
         ctk.set_window_scaling(factor)
@@ -211,8 +236,8 @@ class ControlTheme:
         self.borders: dict[str, object] = {}
         # Interior colour of each surface drawn with ``pieces``.
         self.fills: dict[str, str] = {}
-        self.text_factor = x11_text_factor(root)
         family = ui_family(root)
+        self.text_factor = x11_text_factor(root, family=family)
 
         def make(size, weight="normal"):
             return font.Font(root=root, family=family, size=-size, weight=weight)

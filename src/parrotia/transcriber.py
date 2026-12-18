@@ -352,6 +352,11 @@ class Transcriber:
             if key == self._model_key and self._model is not None:
                 return self._model
 
+            if resolved_device != "cpu":
+                # Let CTranslate2 find the bundled or pip-installed cuBLAS.
+                from . import _cuda
+
+                _cuda.preload()
             try:
                 self._model = WhisperModel(
                     model, device=resolved_device, compute_type=resolved_compute

@@ -74,3 +74,69 @@ def test_watcher_publishes_changes_off_ui_thread_and_stops():
         watcher._thread.join(timeout=1)
     assert not watcher._thread.is_alive()
     assert events.empty()
+
+
+@pytest.mark.parametrize(
+    "px_height,pt_height,expected_text_factor",
+    [
+        # Newer Tk/Xft converts negative pixel sizes via Xft.dpi (2x larger).
+        (235, 235, 2.0),
+        # Older Tk/Xft (e.g. core24 Snap Tk 8.6.14) draws negative sizes as
+        # literal physical pixels, so text is not enlarged by Xft.
+        (118, 235, 1.0),
+    ],
+)
+def test_x11_text_factor_measures_negative_pixel_scaling(
+    px_height, pt_height, expected_text_factor
+):
+    from types import SimpleNamespace
+
+    from parrotia import _theme
+
+    class FakeTk:
+        def call(self, *args):
+            if args == ("tk", "windowingsystem"):
+                return "x11"
+            if args == ("tk", "scaling"):
+                return "1.3333333333333333"
+            raise AssertionError(args)
+
+    class FakeFont:
+        def __init__(self, *, size, **_kwargs):
+            self._size = size
+
+        def metrics(self, name):
+            assert name == "linespace"
+            return px_height if self._size < 0 else pt_height
+
+    root = SimpleNamespace(tk=FakeTk())
+    with (
+        patch.object(_theme, "_xft_dpi", return_value=192.0),
+        patch.object(_theme.font, "Font", FakeFont),
+    ):
+        assert _theme.x11_desktop_scale(root) == 2.0
+        assert _theme.x11_text_factor(root, family="Roboto") == expected_text_factor
+
+
+def test_x11_scaling_is_noop_at_96_dpi_and_off_x11():
+    from types import SimpleNamespace
+
+    from parrotia import _theme
+
+    def fake_root(system):
+        class FakeTk:
+            def call(self, *args):
+                if args == ("tk", "windowingsystem"):
+                    return system
+                if args == ("tk", "scaling"):
+                    return "1.3333333333333333"
+                raise AssertionError(args)
+
+        return SimpleNamespace(tk=FakeTk())
+
+    with patch.object(_theme, "_xft_dpi", return_value=96.0):
+        assert _theme.x11_desktop_scale(fake_root("x11")) == 1.0
+        assert _theme.x11_text_factor(fake_root("x11")) == 1.0
+    with patch.object(_theme, "_xft_dpi", return_value=192.0):
+        assert _theme.x11_desktop_scale(fake_root("aqua")) == 1.0
+        assert _theme.x11_text_factor(fake_root("aqua")) == 1.0

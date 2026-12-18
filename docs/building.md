@@ -62,6 +62,23 @@ For diagnosing policies that track the installer's temporary helper path, compil
 that must stay beside it. It uses Inno's `UseSetupLdr=no` debug mode; the release
 installer is still a single EXE. Any Windows allowance is a manual user action.
 
+### NVIDIA GPU edition and the Store package
+
+After the CPU installer, `python packaging/windows/build.py --installer-only --cuda`
+builds the GPU edition, `dist/installer/ParrotIA-<version>-windows-x64-cuda-setup.exe`:
+the same app plus NVIDIA cuBLAS in `cuda\`. `packaging/windows/msix.py` always adds
+the same folder to the Store package. Both use
+[`packaging/cuda_libs.py`](../packaging/cuda_libs.py), which downloads the wheel
+pinned in [`packaging/cuda-sources.json`](../packaging/cuda-sources.json) (cached in
+`build/cuda-cache`) and checks the SHA-256 of the wheel and of every extracted file.
+It then fails the build unless the bundled CTranslate2 opens `cublas64_12.dll` by
+name, mentions no cuDNN and links no CUDA library, and unless the frozen app's
+`--check-cuda` loads the bundled cuBLAS and gets the same copy when it opens
+`cublas64_12.dll` by name, as CTranslate2 does. None of this needs a GPU. CI also
+installs the GPU edition, checks it the same way, and replaces it with the CPU
+edition (`test-installer.ps1 -Cuda -ThenCpuInstaller`); `test-msix.ps1` runs
+`--check-cuda` inside the installed package.
+
 ## Build the macOS app
 
 Build on each target architecture using native Python 3.12 with Tk support and
@@ -138,6 +155,13 @@ Outputs are `dist/installer/parrotia_<version>_amd64.deb` and
 installers require no separate Python installation. The **Linux installers** CI workflow verifies both
 packages by installing, running the frozen app, and uninstalling on an Ubuntu
 runner and in a clean Fedora container on each architecture before release.
+
+On x86-64, `python packaging/linux/build.py --cuda` also builds the NVIDIA GPU
+edition, `parrotia-cuda_<version>_amd64.deb` and
+`parrotia-cuda-<version>-1.x86_64.rpm`: the same app plus the pinned cuBLAS in
+`/opt/parrotia/cuda`, with the same checks as the Windows GPU edition. The two
+packages conflict and replace each other. ARM64 has no GPU edition, because the
+ARM64 CTranslate2 wheel is built without CUDA.
 
 For the separate Fedora source RPM in `packaging/fedora/parrotia.spec`, build
 the provided `python-tkinterdnd2.spec` dependency alongside CustomTkinter and

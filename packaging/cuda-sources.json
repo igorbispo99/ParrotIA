@@ -1,0 +1,57 @@
+{
+  "description": "NVIDIA cuBLAS bundled in the Microsoft Store package and the GPU editions (Windows installer, Linux DEB/RPM). CTranslate2 opens cuBLAS by name on first GPU use and needs nothing else from CUDA: its wheels link the CUDA runtime statically and are built without cuDNN. Same cuBLAS as snap/cuda-sources.json. packaging/cuda_libs.py checks every hash below; refresh them from PyPI's JSON API and by hashing the extracted files.",
+  "cublas_version": "12.8.4.1",
+  "license": "NVIDIA CUDA Toolkit End User License Agreement; cuBLAS is distributable under its Attachment A",
+  "platforms": {
+    "windows-x64": {
+      "wheel": {
+        "name": "nvidia_cublas_cu12-12.8.4.1-py3-none-win_amd64.whl",
+        "url": "https://files.pythonhosted.org/packages/70/61/7d7b3c70186fb651d0fbd35b01dbfc8e755f69fd58f817f3d0f642df20c3/nvidia_cublas_cu12-12.8.4.1-py3-none-win_amd64.whl",
+        "size": 567544208,
+        "sha256": "47e9b82132fa8d2b4944e708049229601448aaad7e6f296f630f2d1a32de35af"
+      },
+      "library_dir": "nvidia/cublas/bin",
+      "libraries": [
+        {
+          "name": "cublasLt64_12.dll",
+          "size": 674667520,
+          "sha256": "b199d1ff892a81b7fd3d57ba1781549609b41500b36008fef326038393ad46c7"
+        },
+        {
+          "name": "cublas64_12.dll",
+          "size": 113716224,
+          "sha256": "9513540e4ec4c51ee9e7304138c2cc255c29a8c181f9e80c38efa25738becd99"
+        }
+      ],
+      "license": {
+        "member": "nvidia_cublas_cu12-12.8.4.1.dist-info/License.txt",
+        "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd"
+      }
+    },
+    "linux-x86_64": {
+      "wheel": {
+        "name": "nvidia_cublas_cu12-12.8.4.1-py3-none-manylinux_2_27_x86_64.whl",
+        "url": "https://files.pythonhosted.org/packages/dc/61/e24b560ab2e2eaeb3c839129175fb330dfcfc29e5203196e5541a4c44682/nvidia_cublas_cu12-12.8.4.1-py3-none-manylinux_2_27_x86_64.whl",
+        "size": 594346921,
+        "sha256": "8ac4e771d5a348c551b2a426eda6193c19aa630236b418086020df5ba9667142"
+      },
+      "library_dir": "nvidia/cublas/lib",
+      "libraries": [
+        {
+          "name": "libcublasLt.so.12",
+          "size": 751771728,
+          "sha256": "10b5e6631cf8115c661eb895ed1533826308b58f7956466f53d236a40c9b622c"
+        },
+        {
+          "name": "libcublas.so.12",
+          "size": 116388640,
+          "sha256": "031ce6c2cbfbb9468f040527cab5c599069ce5609e73e28f87503881063eac21"
+        }
+      ],
+      "license": {
+        "member": "nvidia_cublas_cu12-12.8.4.1.dist-info/License.txt",
+        "sha256": "ad6f5853fba0ca0d159d0f58d49ae49830c2f8c93f7a92648b9ce90adb4c6ccd"
+      }
+    }
+  }
+}

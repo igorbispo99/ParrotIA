@@ -40,8 +40,10 @@ their discretion.
 2. When broader adoption is documented, reapply at [signpath.org](https://signpath.org) with the repository URL and the
    [code signing policy](code-signing-policy.md). Say that the installer bundles
    upstream Python, FFmpeg/PyAV, ONNX Runtime and CTranslate2 binaries, and ask
-   whether they may stay unsigned inside the signed installer. The NVIDIA CUDA
-   libraries are **not** bundled; they are an optional `parrotia[cuda]` extra.
+   whether they may stay unsigned inside the signed installer. The installer
+   bundles no NVIDIA libraries. The separate GPU edition
+   (`-windows-x64-cuda-setup.exe`) adds NVIDIA's proprietary cuBLAS, so CI never
+   submits it for signing.
 3. After approval, in the SignPath project, create the two artifact configurations below, a
    signing policy named `release-signing` that requires manual approval, and
    an API token for the CI user. Install the SignPath GitHub app if prompted.

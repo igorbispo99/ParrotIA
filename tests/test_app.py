@@ -59,7 +59,7 @@ class TestAppInit:
 
         root = Path(__file__).resolve().parents[1]
         for relative in (
-            "snap/gui/parrotia.desktop",
+            "snap/gui/gui.desktop",
             "packaging/linux/parrotia.desktop",
             "packaging/linux/io.github.igorbispo99.ParrotIA.desktop",
         ):
