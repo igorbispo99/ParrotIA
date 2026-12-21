@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-21
+
 ### Added
 - The version number is shown at the right end of the window footer.
 - Model downloads and transcriptions show their speed and the time left, in
@@ -24,6 +26,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   parrot icon beside the input card, and then the options hide, so the path
   field and the Transcribe button are always visible (issue #17). The minimum
   width now follows the content instead of a fixed 700 px.
+- Transcribing a video without an audio track now says so ("… has no audio
+  track, so there is nothing to transcribe.") before any model is downloaded
+  or loaded, instead of failing with "tuple index out of range".
 
 ## [1.7.2] - 2026-12-18
 
@@ -332,6 +337,8 @@ First packaged release.
   package-relative.
 - Launchers (`run.bat`, `run.sh`) updated to run the package from source.
 
+[1.7.3]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.3
+[1.7.2]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.2
 [1.7.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.1
 [1.7.0]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.7.0
 [1.6.1]: https://github.com/igorbispo99/ParrotIA/releases/tag/v1.6.1
