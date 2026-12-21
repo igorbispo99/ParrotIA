@@ -69,6 +69,8 @@ MESSAGES = {
     "Transcribing…": "ट्रांसक्राइब हो रहा है…",
     "GPU unavailable — falling back to CPU…": "GPU उपलब्ध नहीं — CPU पर स्विच किया जा रहा है…",
     "Downloading model '{model}' — {percent}% of {size}…": "मॉडल '{model}' डाउनलोड हो रहा है — {size} का {percent}%…",
+    "{time} left": "{time} शेष",
+    "{speed}× real time": "रीयल-टाइम का {speed}×",
     "Local processing": "स्थानीय प्रोसेसिंग",
     "Private audio": "निजी ऑडियो",
     "Fast & Easy": "तेज़ और आसान",

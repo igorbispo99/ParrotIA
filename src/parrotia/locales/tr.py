@@ -69,6 +69,8 @@ MESSAGES = {
     "Transcribing…": "Yazıya dökülüyor…",
     "GPU unavailable — falling back to CPU…": "GPU kullanılamıyor — CPU'ya geçiliyor…",
     "Downloading model '{model}' — {percent}% of {size}…": "'{model}' modeli indiriliyor — {size} içinde %{percent}…",
+    "{time} left": "{time} kaldı",
+    "{speed}× real time": "gerçek zamanın {speed}× hızı",
     "Local processing": "Yerel işleme",
     "Private audio": "Gizli ses",
     "Fast & Easy": "Hızlı ve Kolay",

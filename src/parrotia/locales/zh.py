@@ -69,6 +69,8 @@ MESSAGES = {
     "Transcribing…": "正在转录…",
     "GPU unavailable — falling back to CPU…": "GPU 不可用——改用 CPU…",
     "Downloading model '{model}' — {percent}% of {size}…": "正在下载模型“{model}”——{percent}%（共 {size}）…",
+    "{time} left": "剩余 {time}",
+    "{speed}× real time": "{speed}× 实时速度",
     "Local processing": "本地处理",
     "Private audio": "音频私密",
     "Fast & Easy": "快速简便",

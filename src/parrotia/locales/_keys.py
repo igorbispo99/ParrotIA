@@ -76,6 +76,8 @@ UI_KEYS = (
     "Transcribing…",
     "GPU unavailable — falling back to CPU…",
     "Downloading model '{model}' — {percent}% of {size}…",
+    "{time} left",
+    "{speed}× real time",
     "Local processing",
     "Private audio",
     "Fast & Easy",

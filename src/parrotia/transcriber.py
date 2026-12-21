@@ -24,6 +24,15 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from ._audio import ensure_audio_stream
+from ._progress import (
+    AUDIO_SECONDS,
+    BYTES,
+    DOWNLOAD_HALF_LIFE,
+    DOWNLOAD_INTERVAL,
+    TRANSCRIBE_HALF_LIFE,
+    ProgressListener,
+    Reporter,
+)
 from .i18n import t
 
 # On Windows with CUDA, multiple packages (CTranslate2, PyTorch/MKL, NVIDIA
@@ -229,6 +238,7 @@ class TranscriptionCancelled(Exception):
 
 
 # Progress callback: (fraction_complete in 0..1, human-readable status message).
+# The message includes the speed and time left once they can be estimated.
 ProgressCallback = Callable[[float, str], None]
 
 
@@ -385,12 +395,15 @@ class Transcriber:
         vad_filter: bool = True,
         progress_callback: Optional[ProgressCallback] = None,
         cancel_event: Optional[threading.Event] = None,
+        on_progress: Optional[ProgressListener] = None,
     ) -> TranscriptionResult:
         """Transcribe ``audio_path`` and return a :class:`TranscriptionResult`.
 
         ``progress_callback`` is called with a 0..1 fraction and a status
-        string. If ``cancel_event`` is set during processing,
-        :class:`TranscriptionCancelled` is raised.
+        string. ``on_progress`` receives the same report as a
+        :class:`ProgressUpdate`, whose ``stats`` carry the download or
+        transcription speed and the time left. If ``cancel_event`` is set
+        during processing, :class:`TranscriptionCancelled` is raised.
         """
         path = Path(audio_path)
         if not path.is_file():
@@ -398,9 +411,7 @@ class Transcriber:
         # Fail fast with a clear message, before any model download or load.
         ensure_audio_stream(str(path))
 
-        def report(fraction: float, message: str) -> None:
-            if progress_callback is not None:
-                progress_callback(max(0.0, min(1.0, fraction)), message)
+        report = Reporter(progress_callback, on_progress)
 
         def check_cancel() -> None:
             if cancel_event is not None and cancel_event.is_set():
@@ -468,27 +479,9 @@ class Transcriber:
                 report,
                 check_cancel,
             )
-        downloading = not self.is_model_cached(model, FASTER_WHISPER)
-        if downloading:
-            size = MODEL_SIZES.get(model, "")
-            report(
-                0.0,
-                "📥 "
-                + (
-                    t(
-                        "Downloading model '{model}' ({size}) — first time setup, please wait…",
-                        model=model,
-                        size=size,
-                    )
-                    if size
-                    else t(
-                        "Downloading model '{model}' — first time setup, please wait…",
-                        model=model,
-                    )
-                ),
-            )
-        else:
-            report(0.0, t("Loading model '{model}'…", model=model))
+        if not self.is_model_cached(model, FASTER_WHISPER):
+            self._download_faster_whisper(model, report)
+        report(0.0, t("Loading model '{model}'…", model=model))
         check_cancel()
         whisper = self._load_model(model, device, compute_type)
         # _load_model quietly retries on the CPU when the GPU cannot load; say so.
@@ -509,6 +502,7 @@ class Transcriber:
         language_probability = getattr(info, "language_probability", None)
 
         report(0.1, t("Transcribing ({language})…", language=detected_language))
+        report.start(AUDIO_SECONDS, TRANSCRIBE_HALF_LIFE, done=None)
 
         segments: List[Segment] = []
         # faster-whisper yields segments lazily as decoding proceeds; iterating
@@ -518,8 +512,7 @@ class Transcriber:
             text = segment.text.strip()
             if text:
                 segments.append(Segment(segment.start, segment.end, text))
-            if duration > 0:
-                report(0.1 + 0.9 * (segment.end / duration), t("Transcribing…"))
+            _measure_transcription(report, segment.end, duration)
 
         report(1.0, t("Done."))
         return TranscriptionResult(
@@ -529,6 +522,36 @@ class Transcriber:
             duration=duration,
             segments=segments,
             language_probability=language_probability,
+        )
+
+    @staticmethod
+    def _download_faster_whisper(model: str, report: Reporter) -> None:
+        """Fetch a faster-whisper model into the cache, reporting bytes."""
+        size = MODEL_SIZES.get(model, "")
+        report(
+            0.0,
+            "📥 "
+            + (
+                t(
+                    "Downloading model '{model}' ({size}) — first time setup, please wait…",
+                    model=model,
+                    size=size,
+                )
+                if size
+                else t(
+                    "Downloading model '{model}' — first time setup, please wait…",
+                    model=model,
+                )
+            ),
+        )
+        repo_id = _MODEL_REPOS.get(model)
+        if repo_id is None:
+            return  # a local path or custom repo: WhisperModel handles it
+        from . import _hub_download
+
+        report.start(BYTES, DOWNLOAD_HALF_LIFE, done=None, interval=DOWNLOAD_INTERVAL)
+        _hub_download.download(
+            repo_id, lambda done, total: _measure_download(report, model, done, total)
         )
 
     # ------------------------------------------------------- whisper.cpp ---
@@ -587,24 +610,14 @@ class Transcriber:
                     size=size,
                 ),
             )
-            last_percent = [-1]
-
-            def on_download(done: int, total: int) -> None:
-                percent = int(100 * done / total) if total else 0
-                if percent != last_percent[0]:  # throttle UI updates to 1% steps
-                    last_percent[0] = percent
-                    report(
-                        0.0,
-                        "📥 "
-                        + t(
-                            "Downloading model '{model}' — {percent}% of {size}…",
-                            model=model,
-                            percent=percent,
-                            size=size,
-                        ),
-                    )
-
-            _whispercpp.ensure_downloaded(spec, on_download, check_cancel)
+            report.start(
+                BYTES, DOWNLOAD_HALF_LIFE, done=None, interval=DOWNLOAD_INTERVAL
+            )
+            _whispercpp.ensure_downloaded(
+                spec,
+                lambda done, total: _measure_download(report, model, done, total),
+                check_cancel,
+            )
 
         report(0.0, t("Loading model '{model}'…", model=model))
         check_cancel()
@@ -643,6 +656,7 @@ class Transcriber:
 
         report(0.1, t("Transcribing ({language})…", language=detected_language))
         check_cancel()
+        report.start(AUDIO_SECONDS, TRANSCRIBE_HALF_LIFE, done=None)
 
         segments: List[Segment] = []
 
@@ -650,8 +664,7 @@ class Transcriber:
             text = text.strip()
             if text:
                 segments.append(Segment(start, end, text))
-            if duration > 0:
-                report(0.1 + 0.9 * min(1.0, end / duration), t("Transcribing…"))
+            _measure_transcription(report, end, duration)
 
         def should_abort() -> bool:
             try:
@@ -680,3 +693,23 @@ class Transcriber:
             segments=segments,
             language_probability=language_probability,
         )
+
+
+def _measure_download(report: Reporter, model: str, done: int, total: int) -> None:
+    from ._whispercpp import human_size
+
+    def message() -> str:
+        return "📥 " + t(
+            "Downloading model '{model}' — {percent}% of {size}…",
+            model=model,
+            percent=int(100 * done / total) if total else 0,
+            size=human_size(total),
+        )
+
+    report.measure(0.0, message, done, total)
+
+
+def _measure_transcription(report: Reporter, end: float, duration: float) -> None:
+    if duration > 0:
+        done = min(max(end, 0.0), duration)
+        report.measure(0.1 + 0.9 * done / duration, t("Transcribing…"), done, duration)

@@ -69,6 +69,8 @@ MESSAGES = {
     "Transcribing…": "文字起こし中…",
     "GPU unavailable — falling back to CPU…": "GPU を使用できません — CPU に切り替えます…",
     "Downloading model '{model}' — {percent}% of {size}…": "モデル「{model}」をダウンロード中 — {size} のうち {percent}%…",
+    "{time} left": "残り {time}",
+    "{speed}× real time": "実時間の {speed}×",
     "Local processing": "ローカル処理",
     "Private audio": "音声は非公開",
     "Fast & Easy": "速くて簡単",

@@ -69,6 +69,8 @@ MESSAGES = {
     "Transcribing…": "Mentranskripsi…",
     "GPU unavailable — falling back to CPU…": "GPU tidak tersedia — beralih ke CPU…",
     "Downloading model '{model}' — {percent}% of {size}…": "Mengunduh model '{model}' — {percent}% dari {size}…",
+    "{time} left": "sisa {time}",
+    "{speed}× real time": "{speed}× waktu nyata",
     "Local processing": "Pemrosesan lokal",
     "Private audio": "Audio privat",
     "Fast & Easy": "Cepat & Mudah",
