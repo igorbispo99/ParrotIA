@@ -92,6 +92,7 @@ MESSAGES = {
     "{count} files ready. Click Transcribe to start.": "Готово файлів: {count}. Натисніть «Транскрибувати», щоб почати.",
     "Release to select audio/video files — then click Transcribe.": "Відпустіть, щоб вибрати аудіо- чи відеофайли, а потім натисніть «Транскрибувати».",
     "Could not read dropped files.": "Не вдалося прочитати перетягнуті файли.",
+    "{name} has no audio track, so there is nothing to transcribe.": "У {name} немає звукової доріжки, тож розшифровувати нічого.",
     "Transcribing — you can drop another selection when this batch finishes.": "Триває транскрипція — ви зможете перетягнути новий набір після завершення цієї партії.",
     "Closing — cancelling transcription…": "Закриття — скасування транскрипції…",
     "Choose one or more audio/video files or a folder first.": "Спершу виберіть один або кілька аудіо- чи відеофайлів або теку.",

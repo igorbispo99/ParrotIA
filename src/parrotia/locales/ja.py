@@ -92,6 +92,7 @@ MESSAGES = {
     "{count} files ready. Click Transcribe to start.": "{count} 件のファイルの準備ができました。「文字起こし」をクリックして開始します。",
     "Release to select audio/video files — then click Transcribe.": "離すと音声/動画ファイルが選択されます。その後「文字起こし」をクリックしてください。",
     "Could not read dropped files.": "ドロップされたファイルを読み取れませんでした。",
+    "{name} has no audio track, so there is nothing to transcribe.": "{name} には音声トラックがないため、文字起こしするものがありません。",
     "Transcribing — you can drop another selection when this batch finishes.": "文字起こし中です。このバッチが完了したら、別の選択をドロップできます。",
     "Closing — cancelling transcription…": "終了中です。文字起こしをキャンセルしています…",
     "Choose one or more audio/video files or a folder first.": "先に音声/動画ファイルまたはフォルダーを 1 つ以上選択してください。",

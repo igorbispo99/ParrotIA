@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
+from ._audio import ensure_audio_stream
 from ._progress import (
     AUDIO_SECONDS,
     BYTES,
@@ -407,6 +408,8 @@ class Transcriber:
         path = Path(audio_path)
         if not path.is_file():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
+        # Fail fast with a clear message, before any model download or load.
+        ensure_audio_stream(str(path))
 
         report = Reporter(progress_callback, on_progress)
 
