@@ -498,17 +498,32 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         try:
             reverse = getattr(self, "_reverse_window_scaling", lambda v: v)
             wanted = int(reverse(self._measure())) + 1
-            self.minsize(
+            size = (
                 int(reverse(self._measure_width())) + 1,
                 min(wanted, self._screen_limit()),
             )
+            # Only touch the window manager when it changes: on macOS every
+            # wm minsize call re-applies the window constraints and redraws.
+            if size != getattr(self, "_applied_minsize", None):
+                self._applied_minsize = size
+                self.minsize(*size)
             self._update_compact()
         except TclError:
             pass  # closed meanwhile
 
     def _on_window_configure(self, event) -> None:
-        if event.widget is self:
+        # Never lay out from inside the resize event itself: forcing a layout
+        # pass there makes macOS Tk 8.6 redraw endlessly. Do it once, when idle.
+        if event.widget is self and not getattr(self, "_compact_pending", False):
+            self._compact_pending = True
+            self.after_idle(self._run_compact)
+
+    def _run_compact(self) -> None:
+        self._compact_pending = False
+        try:
             self._update_compact()
+        except TclError:
+            pass  # closed meanwhile
 
     def _render_mini_logo(self) -> None:
         """Draw the icon as tall as the input card so the two line up."""
