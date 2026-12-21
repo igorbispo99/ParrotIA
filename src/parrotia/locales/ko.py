@@ -90,6 +90,7 @@ MESSAGES = {
     "{count} files ready. Click Transcribe to start.": "파일 {count}개가 준비되었습니다. 받아쓰기를 눌러 시작하세요.",
     "Release to select audio/video files — then click Transcribe.": "놓으면 오디오/비디오 파일이 선택됩니다. 그런 다음 받아쓰기를 누르세요.",
     "Could not read dropped files.": "놓은 파일을 읽을 수 없습니다.",
+    "{name} has no audio track, so there is nothing to transcribe.": "{name}에는 오디오 트랙이 없어 전사할 내용이 없습니다.",
     "Transcribing — you can drop another selection when this batch finishes.": "받아쓰기 중입니다. 이번 작업이 끝나면 다른 파일을 놓을 수 있습니다.",
     "Closing — cancelling transcription…": "닫는 중 — 받아쓰기를 취소하는 중…",
     "Choose one or more audio/video files or a folder first.": "먼저 오디오/비디오 파일이나 폴더를 하나 이상 선택하세요.",

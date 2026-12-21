@@ -97,6 +97,7 @@ UI_KEYS = (
     "{count} files ready. Click Transcribe to start.",
     "Release to select audio/video files — then click Transcribe.",
     "Could not read dropped files.",
+    "{name} has no audio track, so there is nothing to transcribe.",
     "Transcribing — you can drop another selection when this batch finishes.",
     "Closing — cancelling transcription…",
     "Choose one or more audio/video files or a folder first.",

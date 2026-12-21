@@ -264,6 +264,10 @@ def load_audio(path: str):
     )
     if proc.returncode != 0:
         lines = proc.stderr.decode("utf-8", errors="replace").strip().splitlines()
+        if any("does not contain any stream" in line for line in lines):
+            from ._audio import NoAudioError
+
+            raise NoAudioError(path)
         reason = lines[-1] if lines else f"exit code {proc.returncode}"
         raise RuntimeError(f"Could not decode {Path(path).name}: {reason}")
     return np.frombuffer(proc.stdout, dtype=np.float32).copy()

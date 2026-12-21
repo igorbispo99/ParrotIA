@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
+from ._audio import ensure_audio_stream
 from .i18n import t
 
 # On Windows with CUDA, multiple packages (CTranslate2, PyTorch/MKL, NVIDIA
@@ -394,6 +395,8 @@ class Transcriber:
         path = Path(audio_path)
         if not path.is_file():
             raise FileNotFoundError(f"Audio file not found: {audio_path}")
+        # Fail fast with a clear message, before any model download or load.
+        ensure_audio_stream(str(path))
 
         def report(fraction: float, message: str) -> None:
             if progress_callback is not None:

@@ -90,6 +90,7 @@ MESSAGES = {
     "{count} files ready. Click Transcribe to start.": "Hazır dosya sayısı: {count}. Başlamak için Yazıya dök düğmesine tıklayın.",
     "Release to select audio/video files — then click Transcribe.": "Ses/video dosyalarını seçmek için bırakın, ardından Yazıya dök düğmesine tıklayın.",
     "Could not read dropped files.": "Bırakılan dosyalar okunamadı.",
+    "{name} has no audio track, so there is nothing to transcribe.": "{name} dosyasında ses kanalı yok, bu yüzden yazıya dökülecek bir şey yok.",
     "Transcribing — you can drop another selection when this batch finishes.": "Yazıya dökülüyor — bu toplu işlem bitince başka bir seçim bırakabilirsiniz.",
     "Closing — cancelling transcription…": "Kapatılıyor — yazıya dökme iptal ediliyor…",
     "Choose one or more audio/video files or a folder first.": "Önce bir veya daha fazla ses/video dosyası ya da bir klasör seçin.",

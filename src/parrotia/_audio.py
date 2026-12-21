@@ -3,6 +3,38 @@
 from __future__ import annotations
 
 from io import BytesIO
+from pathlib import Path
+
+from .i18n import t
+
+
+class NoAudioError(ValueError):
+    """The media file has no audio track to transcribe."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__(
+            t(
+                "{name} has no audio track, so there is nothing to transcribe.",
+                name=Path(path).name,
+            )
+        )
+
+
+def ensure_audio_stream(path: str) -> None:
+    """Raise :class:`NoAudioError` when ``path`` opens but has no audio track.
+
+    Best-effort: if PyAV is missing or cannot open the file, return and let the
+    real decoder report its own error.
+    """
+    try:
+        import av
+
+        with av.open(path) as container:
+            has_audio = bool(container.streams.audio)
+    except Exception:
+        return
+    if not has_audio:
+        raise NoAudioError(path)
 
 
 def decode_audio(path: str):
@@ -23,7 +55,7 @@ def decode_audio(path: str):
 
     with av.open(path) as container:
         if not container.streams.audio:
-            raise ValueError("The selected file has no audio stream.")
+            raise NoAudioError(path)
         for frame in container.decode(audio=0):
             write_samples(resampler.resample(frame))
         write_samples(resampler.resample(None))

@@ -90,6 +90,7 @@ MESSAGES = {
     "{count} files ready. Click Transcribe to start.": "已准备 {count} 个文件。点击“转录”开始。",
     "Release to select audio/video files — then click Transcribe.": "松开鼠标以选择音频/视频文件，然后点击“转录”。",
     "Could not read dropped files.": "无法读取拖放的文件。",
+    "{name} has no audio track, so there is nothing to transcribe.": "{name} 没有音轨，因此没有可转录的内容。",
     "Transcribing — you can drop another selection when this batch finishes.": "正在转录，本批次完成后可再拖放新的选择。",
     "Closing — cancelling transcription…": "正在关闭，取消转录…",
     "Choose one or more audio/video files or a folder first.": "请先选择一个或多个音频/视频文件，或一个文件夹。",

@@ -90,6 +90,7 @@ MESSAGES = {
     "{count} files ready. Click Transcribe to start.": "File siap: {count}. Klik Transkripsi untuk memulai.",
     "Release to select audio/video files — then click Transcribe.": "Lepaskan untuk memilih file audio/video, lalu klik Transkripsi.",
     "Could not read dropped files.": "Tidak dapat membaca file yang dilepas.",
+    "{name} has no audio track, so there is nothing to transcribe.": "{name} tidak memiliki trek audio, jadi tidak ada yang bisa ditranskripsikan.",
     "Transcribing — you can drop another selection when this batch finishes.": "Sedang mentranskripsi — Anda dapat melepas pilihan lain setelah batch ini selesai.",
     "Closing — cancelling transcription…": "Menutup — membatalkan transkripsi…",
     "Choose one or more audio/video files or a folder first.": "Pilih satu atau beberapa file audio/video atau sebuah folder terlebih dahulu.",

@@ -90,6 +90,7 @@ MESSAGES = {
     "{count} files ready. Click Transcribe to start.": "Gotowe pliki: {count}. Kliknij Transkrybuj, aby rozpocząć.",
     "Release to select audio/video files — then click Transcribe.": "Upuść, aby wybrać pliki audio/wideo, a następnie kliknij Transkrybuj.",
     "Could not read dropped files.": "Nie można odczytać upuszczonych plików.",
+    "{name} has no audio track, so there is nothing to transcribe.": "{name} nie zawiera ścieżki dźwiękowej, więc nie ma czego transkrybować.",
     "Transcribing — you can drop another selection when this batch finishes.": "Trwa transkrypcja — po zakończeniu tej partii możesz upuścić kolejny wybór.",
     "Closing — cancelling transcription…": "Zamykanie — anulowanie transkrypcji…",
     "Choose one or more audio/video files or a folder first.": "Najpierw wybierz co najmniej jeden plik audio/wideo lub folder.",
