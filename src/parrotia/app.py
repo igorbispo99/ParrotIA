@@ -8,6 +8,7 @@ from __future__ import annotations
 import queue
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
 from tkinter import (
@@ -28,6 +29,7 @@ from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 from . import __version__, _dialogs, _settings, formats
 from .i18n import language_label, set_language, t
 from ._inputs import collect_audio_files, resolve_inputs
+from ._progress import BYTES, ProgressUpdate, describe
 from ._reveal import show_files_later
 from ._theme import (
     BADGES,
@@ -126,7 +128,10 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         self._cancel_event = threading.Event()
         self._result: Optional[TranscriptionResult] = None
         self._total_jobs = 0
-        self._downloading = False
+        self._bar_pulsing = False
+        # (prefix, update, monotonic time received) behind the status line,
+        # redrawn as its time left counts down.
+        self._progress_status: Optional[tuple[str, ProgressUpdate, float]] = None
         self._closing = False
         self._running = False
         self._input_files: tuple[Path, ...] = ()
@@ -920,20 +925,18 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         needs_download = not Transcriber.is_model_cached(
             params["model"], self._transcriber.backend
         )
+        self._progress_status = None
         if needs_download:
-            self._downloading = True
             size = self._backend_opts.model_sizes.get(params["model"], "")
             self._set_status(_download_notice(params["model"], size))
-            self.progress.configure(mode="indeterminate")
-            self.progress.start()
+            self._set_bar(None)
         else:
-            self._downloading = False
             self._set_status(
                 t("Starting… ({count} files)", count=self._total_jobs)
                 if self._total_jobs > 1
                 else t("Starting…")
             )
-            self.progress.set(0.0)
+            self._set_bar(0.0)
         self._worker = threading.Thread(
             target=self._run_worker,
             args=(jobs, params, selected_formats, outdir_raw),
@@ -943,6 +946,7 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _cancel_transcription(self) -> None:
         self._cancel_event.set()
+        self._progress_status = None
         self._set_status(t("Cancelling…"))
 
     # ------------------------------------------------------------- worker ---
@@ -971,15 +975,17 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
 
                 base, span = index / total, 1 / total
 
-                def report(frac: float, msg: str, _i=index, _name=source.name) -> None:
-                    overall = base + span * frac
+                def report(update: ProgressUpdate, _i=index, _name=source.name) -> None:
+                    overall = base + span * update.fraction
                     prefix = f"[{_i + 1}/{total}] {_name} — " if total > 1 else ""
-                    self._events.put(("progress", overall, prefix + msg))
+                    self._events.put(
+                        ("progress", overall, prefix, update, time.monotonic())
+                    )
 
                 try:
                     result = self._transcriber.transcribe(
                         str(source),
-                        progress_callback=report,
+                        on_progress=report,
                         cancel_event=self._cancel_event,
                         **params,
                     )
@@ -1029,6 +1035,7 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         except queue.Empty:
             pass
         if not self._closing:
+            self._render_progress_status()
             self._event_poll = self.after(100, self._drain_events)
 
     def _handle_event(self, event: tuple) -> None:
@@ -1038,15 +1045,19 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         elif kind == "open":
             self.open_files(event[1])
         elif kind == "progress":
-            _, fraction, message = event
-            if self._downloading and fraction > 0:
-                # Model download/load complete — switch to normal progress.
-                self._downloading = False
-                self.progress.stop()
-                self.progress.configure(mode="determinate")
-            if not self._downloading:
-                self.progress.set(fraction)
-            self._set_status(message)
+            _, overall, prefix, update, received = event
+            stats = update.stats
+            if stats is not None and stats.unit == BYTES:
+                self._set_bar(stats.fraction)  # the model download on its own
+            elif overall == 0:
+                # Before the first file's audio: downloading with no size
+                # yet, or loading the model. Neither has a measurable fraction.
+                self._set_bar(None)
+            else:
+                self._set_bar(overall)
+            if not self._cancel_event.is_set():  # keep "Cancelling…" in view
+                self._progress_status = (prefix, update, received)
+                self._render_progress_status()
         elif kind == "file_done":
             self._on_file_done(event[1], event[2])
         elif kind == "batch_done":
@@ -1054,20 +1065,12 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         elif kind == "not_shown":
             messagebox.showinfo(event[1], event[2])
         elif kind == "cancelled":
-            if self._downloading:
-                self._downloading = False
-                self.progress.stop()
-                self.progress.configure(mode="determinate")
             self._set_running(False)
-            self.progress.set(0.0)
+            self._set_bar(0.0)
             self._set_status(t("Cancelled."))
         elif kind == "error":
-            if self._downloading:
-                self._downloading = False
-                self.progress.stop()
-                self.progress.configure(mode="determinate")
             self._set_running(False)
-            self.progress.set(0.0)
+            self._set_bar(0.0)
             self._set_status(t("Error."))
             messagebox.showerror(t("Transcription failed"), str(event[1]))
 
@@ -1098,7 +1101,7 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
 
     def _on_batch_done(self, written: "list[Path]", errors: list, total: int) -> None:
         self._set_running(False)
-        self.progress.set(1.0)
+        self._set_bar(1.0)
         ok = total - len(errors)
 
         if total == 1 and not errors:
@@ -1147,6 +1150,8 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
     # -------------------------------------------------------------- state ---
     def _set_running(self, running: bool) -> None:
         self._running = running
+        if not running:
+            self._progress_status = None
         focus = self.focus_get()
         self.transcribe_btn.configure(
             state="disabled" if running else "normal", takefocus=not running
@@ -1165,7 +1170,30 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         self._reset_drop_feedback()
 
     def _set_status(self, message: str) -> None:
-        self._status_text.set(message.replace("📥 ", ""))
+        message = message.replace("📥 ", "")
+        if self._status_text.get() != message:
+            self._status_text.set(message)
+
+    def _render_progress_status(self) -> None:
+        """Show the latest progress, with its time left counted down to now."""
+        if self._progress_status is None:
+            return
+        prefix, update, received = self._progress_status
+        self._set_status(prefix + describe(update, time.monotonic() - received))
+
+    def _set_bar(self, fraction: Optional[float]) -> None:
+        """Show ``fraction`` (0..1), or a moving bar when it is unknown (None)."""
+        pulsing = fraction is None
+        if pulsing != self._bar_pulsing:
+            self._bar_pulsing = pulsing
+            if pulsing:
+                self.progress.configure(mode="indeterminate")
+                self.progress.start()
+            else:
+                self.progress.stop()
+                self.progress.configure(mode="determinate")
+        if fraction is not None:
+            self.progress.set(fraction)
 
     def _set_preview(self, text: str) -> None:
         self.preview.configure(state="normal")

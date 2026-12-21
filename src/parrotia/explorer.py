@@ -19,6 +19,7 @@ import uuid
 from pathlib import Path
 
 from . import _settings, formats
+from ._progress import BYTES, ProgressUpdate, describe
 from ._reveal import show_files_later
 from .i18n import t
 from .transcriber import SUPPORTED_EXTENSIONS, Transcriber, TranscriptionCancelled
@@ -160,11 +161,11 @@ def _transcribe_files(
             if source.suffix.lower() not in SUPPORTED_EXTENSIONS:
                 raise ValueError(t("Unsupported audio/video extension"))
 
-            def report(fraction: float, message: str, name=source.name) -> None:
-                events.put(("progress", name, fraction, message))
+            def report(update: ProgressUpdate, name=source.name) -> None:
+                events.put(("progress", name, update, time.monotonic()))
 
             result = transcriber.transcribe(
-                str(source), progress_callback=report, cancel_event=cancel
+                str(source), on_progress=report, cancel_event=cancel
             )
             if cancel.is_set():
                 break
@@ -219,6 +220,8 @@ def _make_window(requests: ExplorerQueue):
             self.events: queue.Queue = queue.Queue()
             self.worker: threading.Thread | None = None
             self.closing = False
+            # (file name, latest ProgressUpdate, monotonic time received)
+            self.current: "tuple[str, ProgressUpdate, float] | None" = None
             self.saved = self.failed = 0
             self.unshown: list[str] = []  # saved since the folder last opened
 
@@ -308,14 +311,28 @@ def _make_window(requests: ExplorerQueue):
             self._cancel()
             self.button.configure(state="disabled")
 
+        def _show_progress(self) -> None:
+            """Redraw the latest progress, its time left counted down to now."""
+            if self.current is None or self.cancel.is_set():
+                return  # keep "Cancelling…" in view
+            name, update, received = self.current
+            text = f"{name}: {describe(update, time.monotonic() - received)}"
+            if self.status.cget("text") != text:
+                self.status.configure(text=text)
+
         def _poll(self) -> None:
             try:
                 while True:
                     event = self.events.get_nowait()
                     if event[0] == "progress":
-                        _, name, fraction, message = event
-                        self.status.configure(text=f"{name}: {message}")
-                        self.progress.set(fraction)
+                        _, name, update, received = event
+                        self.current = (name, update, received)
+                        stats = update.stats
+                        self.progress.set(
+                            stats.fraction
+                            if stats is not None and stats.unit == BYTES
+                            else update.fraction
+                        )
                     elif event[0] == "saved":
                         self.saved += 1
                         self.unshown.append(event[1])
@@ -327,8 +344,10 @@ def _make_window(requests: ExplorerQueue):
                         )
             except queue.Empty:
                 pass
+            self._show_progress()
 
             if self.worker is None or not self.worker.is_alive():
+                self.current = None
                 if self.closing:
                     # Publishers hold the same gate: a new request either belongs
                     # to the cancelled queue or elects a new owner after release.

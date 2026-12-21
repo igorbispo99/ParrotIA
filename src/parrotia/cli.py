@@ -21,6 +21,7 @@ except (AttributeError, ValueError):
     pass
 
 from . import benchmark, formats
+from ._progress import BYTES, ProgressUpdate, describe
 from .i18n import t
 from .transcriber import (
     BACKENDS,
@@ -194,9 +195,18 @@ def main(argv=None) -> int:
     if args.benchmark:
         return _run_benchmark(args, audio)
 
-    def progress(fraction: float, message: str) -> None:
+    width = [0]
+
+    def progress(update: ProgressUpdate) -> None:
+        stats = update.stats
+        # A model download fills the bar on its own before transcription.
+        downloading = stats is not None and stats.unit == BYTES
+        fraction = stats.fraction if downloading else update.fraction
         bar = "█" * int(fraction * 30)
-        print(f"\r[{bar:<30}] {fraction:5.0%}  {message:<28}", end="", flush=True)
+        line = f"[{bar:<30}] {fraction:5.0%}  {describe(update)}"
+        # Pad over the previous line: the speed and time left vary in length.
+        width[0] = max(width[0], len(line))
+        print(f"\r{line:<{width[0]}}", end="", flush=True)
 
     engine = Transcriber(backend=args.backend)
     try:
@@ -206,7 +216,7 @@ def main(argv=None) -> int:
             language=args.language,
             device=args.device,
             compute_type=args.compute,
-            progress_callback=progress,
+            on_progress=progress,
         )
     finally:
         engine.close()

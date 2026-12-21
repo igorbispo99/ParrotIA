@@ -8,6 +8,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - The version number is shown at the right end of the window footer.
+- Model downloads and transcriptions show their speed and the time left, in
+  the window, the right-click queue window and the command line. A model
+  download now fills the progress bar as it goes, for faster-whisper models
+  too, instead of an animated bar without an end. The time left counts down
+  between updates; transcription speed is shown as a multiple of real time.
+- `Transcriber.transcribe(on_progress=...)` receives each report as a
+  `ProgressUpdate` with the fraction, the status text and, while downloading
+  or transcribing, `ProgressStats` (bytes or seconds of audio done and total,
+  rate and time left).
 
 ### Fixed
 - The window can no longer open taller than the screen, and it shrinks to fit

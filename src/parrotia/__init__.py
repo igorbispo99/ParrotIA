@@ -22,6 +22,7 @@ __version__ = "1.7.2"
 # Engine API is import-light (the inference backend is loaded lazily on first use), so
 # it is safe to re-export here. The GUI (parrotia.app) is intentionally *not*
 # imported, so ``import parrotia`` never pulls in Tkinter/customtkinter.
+from ._progress import ProgressStats, ProgressUpdate
 from .formats import WRITERS
 from .transcriber import (
     AVAILABLE_MODELS,
@@ -47,6 +48,8 @@ __all__ = [
     "DEFAULT_MODEL",
     "DEVICES",
     "LANGUAGES",
+    "ProgressStats",
+    "ProgressUpdate",
     "SUPPORTED_EXTENSIONS",
     "Segment",
     "Transcriber",

@@ -69,6 +69,8 @@ MESSAGES = {
     "Transcribing…": "Transkription läuft…",
     "GPU unavailable — falling back to CPU…": "GPU nicht verfügbar — Wechsel zur CPU…",
     "Downloading model '{model}' — {percent}% of {size}…": "Modell „{model}“ wird heruntergeladen — {percent} % von {size}…",
+    "{time} left": "noch {time}",
+    "{speed}× real time": "{speed}× Echtzeit",
     "Local processing": "Lokal verarbeitet",
     "Private audio": "Private Audiodaten",
     "Fast & Easy": "Schnell & einfach",
