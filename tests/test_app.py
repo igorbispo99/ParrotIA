@@ -517,6 +517,57 @@ def test_cancellation_restores_drop_target(selection, tmp_path):
     assert drop(selection, path) == "copy"
 
 
+def test_progress_shows_download_and_transcription_estimates(app):
+    from parrotia._progress import (
+        AUDIO_SECONDS,
+        BYTES,
+        ProgressStats,
+        ProgressUpdate,
+    )
+
+    def mode() -> str:
+        return str(app.progress.cget("mode"))
+
+    app._cancel_event.clear()
+    app._set_running(True)
+    try:
+        now = time.monotonic()
+        download = ProgressUpdate(
+            0.0,
+            "📥 Downloading model 'tiny' — 50% of ~80 MB…",
+            ProgressStats(BYTES, 4e7, 8e7, 2e6, 20.0),
+        )
+        app._handle_event(("progress", 0.0, "", download, now))
+        assert mode() == "determinate"
+        assert float(app.progress.cget("value")) == pytest.approx(50)
+        assert app._status_text.get() == (
+            "Downloading model 'tiny' — 50% of ~80 MB… · 2.0 MB/s · 0:20 left"
+        )
+
+        loading = ProgressUpdate(0.0, "Loading model 'tiny'…")
+        app._handle_event(("progress", 0.0, "", loading, now))
+        assert mode() == "indeterminate"
+
+        decoding = ProgressUpdate(
+            0.55, "Transcribing…", ProgressStats(AUDIO_SECONDS, 30, 60, 3.0, 10.0)
+        )
+        # Received 4 s ago: the time left has counted down since.
+        app._handle_event(("progress", 0.55, "[1/2] a.wav — ", decoding, now - 4))
+        assert mode() == "determinate"
+        assert float(app.progress.cget("value")) == pytest.approx(55)
+        assert app._status_text.get() == (
+            "[1/2] a.wav — Transcribing… · 3.0× real time · 0:06 left"
+        )
+
+        app._cancel_transcription()
+        app._handle_event(("progress", 0.6, "", decoding, now))
+        assert app._status_text.get() == "Cancelling…"
+    finally:
+        app._handle_event(("cancelled",))
+        app._cancel_event.clear()
+    assert mode() == "determinate" and app._progress_status is None
+
+
 def test_text_drag_is_not_accepted_by_native_dispatcher(selection):
     app = selection
     call = app.tk.call

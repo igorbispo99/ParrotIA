@@ -8,6 +8,7 @@ import threading
 import time
 from typing import Optional
 
+from ._progress import describe
 from .transcriber import Transcriber, TranscriptionCancelled
 
 
@@ -25,9 +26,7 @@ def _worker_main(connection, cancelled, backend: str, measure_memory: bool) -> N
                     path,
                     **settings,
                     cancel_event=cancelled,
-                    progress_callback=lambda fraction, message: connection.send(
-                        ("progress", fraction, message)
-                    ),
+                    on_progress=lambda update: connection.send(("progress", update)),
                 )
                 peak_rss = None
                 if measure_memory:
@@ -104,7 +103,13 @@ class ProcessTranscriber(Transcriber):
             return self._process, self._connection, self._cancelled
 
     def transcribe(
-        self, audio_path: str, *, progress_callback=None, cancel_event=None, **settings
+        self,
+        audio_path: str,
+        *,
+        progress_callback=None,
+        cancel_event=None,
+        on_progress=None,
+        **settings,
     ):
         with self._call_lock:
             if cancel_event is not None and cancel_event.is_set():
@@ -136,8 +141,11 @@ class ProcessTranscriber(Transcriber):
                         continue
                     event = connection.recv()
                     if event[0] == "progress":
+                        update = event[1]
                         if progress_callback is not None:
-                            progress_callback(event[1], event[2])
+                            progress_callback(update.fraction, describe(update))
+                        if on_progress is not None:
+                            on_progress(update)
                     elif event[0] == "cancelled":
                         finished = True
                         raise TranscriptionCancelled()

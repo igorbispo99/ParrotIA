@@ -34,6 +34,18 @@ def _default_backend(monkeypatch):
     monkeypatch.setenv("PARROTIA_BACKEND", "faster-whisper")
 
 
+@pytest.fixture(autouse=True)
+def _offline_model_downloads(monkeypatch):
+    """Never download a real faster-whisper model from Hugging Face.
+
+    Model loading is mocked in the tests, but an uncached model would
+    otherwise be fetched before it. Tests of the download replace this stub.
+    """
+    monkeypatch.setattr(
+        "parrotia._hub_download.download", lambda repo_id, on_bytes: repo_id
+    )
+
+
 @pytest.fixture(autouse=True, scope="session")
 def _temporary_settings(tmp_path_factory):
     """Never read or change the developer's own preferences."""

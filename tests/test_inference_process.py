@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from parrotia import _inference_process as ipc
+from parrotia._progress import ProgressUpdate
 from parrotia.transcriber import TranscriptionCancelled, TranscriptionResult
 
 
@@ -20,7 +21,7 @@ def fake_worker(connection, cancelled, backend, measure_memory):
         mode = settings.get("model")
         if mode == "crash":
             os._exit(7)
-        connection.send(("progress", 0.1, "Transcribing…"))
+        connection.send(("progress", ProgressUpdate(0.1, "Transcribing…")))
         if mode == "error":
             connection.send(("error", "Invalid audio"))
         elif mode == "hang":
@@ -48,12 +49,15 @@ def engine(monkeypatch):
 
 
 def test_progress_and_process_reuse(engine):
-    seen = []
+    seen, updates = [], []
     result = engine.transcribe(
-        "a.wav", progress_callback=lambda *event: seen.append(event)
+        "a.wav",
+        progress_callback=lambda *event: seen.append(event),
+        on_progress=updates.append,
     )
     process = engine._process
     assert result.source_name == "a.wav" and seen == [(0.1, "Transcribing…")]
+    assert updates == [ProgressUpdate(0.1, "Transcribing…")]
     engine.transcribe("b.wav")
     assert engine._process is process
     engine.close()

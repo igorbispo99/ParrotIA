@@ -204,11 +204,15 @@ def ensure_downloaded(
                 # Server ignored the range request: start over.
                 done = 0
                 digest = hashlib.sha256()
+            # read1 returns what has arrived (up to a chunk) instead of
+            # waiting for a full MiB, so progress and cancellation stay
+            # responsive on slow connections.
+            read = getattr(response, "read1", response.read)
             with open(part, "ab" if done else "wb") as out:
                 while True:
                     if check_cancel is not None:
                         check_cancel()
-                    chunk = response.read(_CHUNK_SIZE)
+                    chunk = read(_CHUNK_SIZE)
                     if not chunk:
                         break
                     out.write(chunk)

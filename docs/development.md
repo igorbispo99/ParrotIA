@@ -69,6 +69,12 @@ with Transcriber() as engine:
 print(WRITERS["srt"][1](result))   # render SRT subtitles as a string
 ```
 
+To follow progress, pass `progress_callback=lambda fraction, text: ...` (the
+text includes the speed and time left once they can be estimated) or
+`on_progress=lambda update: ...`, which receives a `ProgressUpdate` whose
+`stats` hold the bytes or seconds of audio done, the total, the rate and the
+time left (see [`_progress.py`](../src/parrotia/_progress.py)).
+
 ## Publishing a release
 
 Tagged versions are built into a wheel, source distribution, Windows `.exe`, and
