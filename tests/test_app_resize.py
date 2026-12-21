@@ -29,10 +29,18 @@ if display_error is not None and (
 ):
     raise RuntimeError(f"Tk display required for GUI tests: {display_error}")
 
-pytestmark = pytest.mark.skipif(
-    display_error is not None,
-    reason="No display available (headless CI without Xvfb)",
-)
+pytestmark = [
+    pytest.mark.skipif(
+        display_error is not None,
+        reason="No display available (headless CI without Xvfb)",
+    ),
+    # The Tk bundled with Python 3.9 on macOS aborts the whole process when a
+    # window is resized repeatedly; newer Tk builds are fine.
+    pytest.mark.skipif(
+        sys.platform == "darwin" and sys.version_info < (3, 10),
+        reason="Tk on macOS with Python 3.9 crashes while resizing",
+    ),
+]
 
 # One Tk root per process (like test_app.py): creating and destroying many
 # roots in one process crashes some macOS Tk builds. The label language comes
@@ -243,7 +251,6 @@ def test_sweep_in_other_languages(language):
             "no:cacheprovider",
             "-k",
             "not other_languages",
-            "--no-cov",
         ],
         env=env,
         capture_output=True,
