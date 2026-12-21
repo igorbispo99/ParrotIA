@@ -34,25 +34,32 @@ pytestmark = pytest.mark.skipif(
     reason="No display available (headless CI without Xvfb)",
 )
 
-# Languages with short, long and non-Latin labels.
-LANGUAGES = ("en", "de", "ru", "pt")
+# One Tk root per process (like test_app.py): creating and destroying many
+# roots in one process crashes some macOS Tk builds. The label language comes
+# from the environment so other languages run in child processes below.
+LANGUAGE = os.getenv("PARROTIA_SWEEP_LANG", "en")
+OTHER_LANGUAGES = ("de", "ru", "pt")
 
 
-@pytest.fixture(params=LANGUAGES)
-def window(request):
+@pytest.fixture(scope="module")
+def _app():
     from parrotia import i18n
     from parrotia.app import TranscriberApp
 
     previous = i18n.current_language()
-    i18n.set_language(request.param)
-    app = TranscriberApp()
-    app.deiconify()
-    app.update()
-    try:
-        yield app
-    finally:
-        app.destroy()
-        i18n.set_language(previous)
+    i18n.set_language(LANGUAGE)
+    instance = TranscriberApp()
+    instance.deiconify()
+    instance.update()
+    yield instance
+    instance.destroy()
+    i18n.set_language(previous)
+
+
+@pytest.fixture()
+def window(_app):
+    _settle(_app, 860, 820)  # same starting point for every test
+    return _app
 
 
 def _steps(low: int, high: int, count: int) -> list[int]:
@@ -72,9 +79,7 @@ def _inside(widget, app) -> bool:
 
 def _controls(parent):
     for child in parent.winfo_children():
-        if isinstance(
-            child, (ttk.Button, ttk.Entry, ttk.Combobox, ttk.Checkbutton)
-        ):
+        if isinstance(child, (ttk.Button, ttk.Entry, ttk.Combobox, ttk.Checkbutton)):
             yield child
         else:
             yield from _controls(child)
@@ -151,9 +156,9 @@ def _check(app, where: str) -> None:
         if w.winfo_viewable()
     ]
     for above, below in zip(stack, stack[1:]):
-        assert (
-            above.winfo_rooty() + above.winfo_height() <= below.winfo_rooty()
-        ), f"{above} overlaps {below} at {where}"
+        assert above.winfo_rooty() + above.winfo_height() <= below.winfo_rooty(), (
+            f"{above} overlaps {below} at {where}"
+        )
 
 
 def test_window_works_at_every_size(window):
@@ -218,3 +223,31 @@ def test_shrinking_keeps_typed_path_and_state(window):
     assert app.input_var.get() == "C:/audio/meeting.mp3"
     _settle(app, 860, 820)
     assert app.outdir_entry.get() == "C:/out"
+
+
+@pytest.mark.parametrize("language", OTHER_LANGUAGES)
+def test_sweep_in_other_languages(language):
+    """Longer or non-Latin labels change the minimum size: repeat the sweep."""
+    if os.getenv("PARROTIA_SWEEP_LANG"):
+        pytest.skip("already running as a child process")
+    env = dict(os.environ, PARROTIA_SWEEP_LANG=language)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            __file__,
+            "-q",
+            "-x",
+            "-p",
+            "no:cacheprovider",
+            "-k",
+            "not other_languages",
+            "--no-cov",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-1000:]

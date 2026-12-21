@@ -477,9 +477,17 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         widest = max(
             getattr(self, "_options_width", 0),
             input_row,
-            *(w.winfo_reqwidth() for w in self.grid_slaves(column=0)
-              if w not in (self.hero, self.options_card, self.preview_card,
-                           self._input_row)),
+            *(
+                w.winfo_reqwidth()
+                for w in self.grid_slaves(column=0)
+                if w
+                not in (
+                    self.hero,
+                    self.options_card,
+                    self.preview_card,
+                    self._input_row,
+                )
+            ),
         )
         return widest + 2 * self._gutter
 
@@ -523,7 +531,9 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         px = self._control_theme.px
         if on:
             self._render_mini_logo()
-            self.mini_logo.grid(row=0, column=0, padx=(self._gutter, 0), pady=(0, px(10)))
+            self.mini_logo.grid(
+                row=0, column=0, padx=(self._gutter, 0), pady=(0, px(10))
+            )
             self.input_card.grid_configure(padx=(px(10), self._gutter))
         else:
             self.mini_logo.grid_remove()
