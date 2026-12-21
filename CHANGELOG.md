@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- The version number is shown at the right end of the window footer.
+
+### Fixed
+- The window can no longer open taller than the screen, and it shrinks to fit
+  short screens: the Transcript card hides first, the banner becomes the
+  parrot icon beside the input card, and then the options hide, so the path
+  field and the Transcribe button are always visible (issue #17). The minimum
+  width now follows the content instead of a fixed 700 px.
+
 ## [1.7.2] - 2026-12-18
 
 ### Added

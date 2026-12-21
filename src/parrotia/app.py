@@ -25,7 +25,7 @@ import customtkinter as ctk
 from PIL import Image
 from tkinterdnd2 import COPY, DND_FILES, REFUSE_DROP, TkinterDnD
 
-from . import _dialogs, _settings, formats
+from . import __version__, _dialogs, _settings, formats
 from .i18n import language_label, set_language, t
 from ._inputs import collect_audio_files, resolve_inputs
 from ._reveal import show_files_later
@@ -107,8 +107,10 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
 
         self.title(t("ParrotIA — Local Audio & Video Transcriber"))
         set_window_icon(self)
-        self.geometry("860x820")
-        self.minsize(700, 640)
+        # Never open taller than the screen: on a short or heavily scaled
+        # display a fixed 820 would push the Transcribe button off-screen.
+        self.geometry(f"860x{min(820, self._screen_limit())}")
+        self.minsize(700, min(640, self._screen_limit()))
         self.configure(fg_color=WINDOW_BG)
 
         if sys.platform == "darwin":
@@ -138,6 +140,7 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         self._theme_listeners = (self._on_theme,)
         self._control_theme.apply_widgets()
         self.after_idle(self._fit_minsize)
+        self.bind("<Configure>", self._on_window_configure, add="+")
         self._setup_drop_target()
         self._appearance_watcher = None
         if sys.platform == "linux":
@@ -161,12 +164,28 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         self._gutter = px(16)
         self.grid_columnconfigure(0, weight=1)
         # The transcript grows with the window but keeps a few lines visible.
-        self.grid_rowconfigure(3, weight=1, minsize=px(150))
+        self._preview_min = px(70)
+        self._slots: "dict[object, int]" = {}
+        self.grid_rowconfigure(3, weight=1, minsize=self._preview_min)
 
         self._build_hero()
 
         # --- Input selection (files, folders, or a native drop) -------------
-        file_frame = self._card(row=1, style="Dropidle.TFrame")
+        # A row of its own so the parrot icon can sit to the left of the card
+        # when the window is too short for the full banner.
+        input_row = ttk.Frame(self, style="Window.TFrame")
+        input_row.grid(row=1, column=0, sticky="ew")
+        input_row.grid_columnconfigure(1, weight=1)
+        self._input_row = input_row
+        self._mini_image = PhotoImage(master=self)
+        self._mini_size = 0
+        self.mini_logo = ttk.Label(
+            input_row, image=self._mini_image, style="Window.TLabel"
+        )
+        file_frame = ttk.Frame(input_row, style="Dropidle.TFrame")
+        file_frame.grid(
+            row=0, column=1, sticky="ew", padx=self._gutter, pady=(0, px(10))
+        )
         self.input_card = file_frame
         self._drop_tone = "idle"
         file_frame.grid_columnconfigure(0, weight=1)
@@ -208,6 +227,7 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
 
         # --- Options, output formats and folder ----------------------------
         options = self._card(row=2)
+        self.options_card = options
         for col in (1, 3):
             options.grid_columnconfigure(col, weight=1, uniform="option")
         self._heading(options, t("Options"), row=0, columnspan=4)
@@ -291,6 +311,7 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
 
         # --- Preview --------------------------------------------------------
         preview_card = self._card(row=3, expand=True)
+        self.preview_card = preview_card
         preview_card.grid_columnconfigure(0, weight=1)
         preview_card.grid_rowconfigure(1, weight=1)
         self._heading(preview_card, t("Transcript"), row=0)
@@ -381,6 +402,13 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
             self._action_button(footer, label, command, style="Link.TButton").pack(
                 side="left"
             )
+        self.version_label = ttk.Label(
+            footer,
+            name="version",
+            text=f"v{__version__}",
+            style="WindowMuted.TLabel",
+        )
+        self.version_label.pack(side="right", padx=(0, px(9)))
 
     def _on_theme(self, theme: ControlTheme) -> None:
         """Re-render the few scale-dependent images that are not styles."""
@@ -394,28 +422,190 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
             self._logo.configure(data=header + flat.tobytes(), format="ppm")
         for label, (_text, color) in zip(self._badge_labels, BADGES):
             label.configure(image=theme.images[f"Dot.{color}"])
-        self.grid_rowconfigure(3, minsize=theme.px(150))
+        self._preview_min = theme.px(70)
+        self.grid_rowconfigure(
+            3, minsize=self._preview_min if self.preview_card.winfo_manager() else 0
+        )
         self._hint_width = None
         self._wrap_drop_hint()
+        if self.mini_logo.winfo_manager():
+            self._render_mini_logo()
         if getattr(self, "_logo_size", None) and self.winfo_ismapped():
             self.after_idle(self._fit_minsize)
 
+    def _collapsible(self) -> "list[tuple[object, int]]":
+        """Optional parts of the window, in the order they are kept as space
+        shrinks, with their vertical padding. The input row, the action bar,
+        progress and status are never collapsed."""
+        px = self._control_theme.px
+        return [
+            (self.options_card, px(10)),
+            (self.hero, px(24)),
+            (self.preview_card, px(10)),
+        ]
+
+    def _measure(self) -> int:
+        """Height needed by the always-visible parts; refreshes the cached
+        height of each optional part that is currently shown."""
+        self.update_idletasks()
+        essential = self.winfo_reqheight()
+        for widget, pad in self._collapsible():
+            if widget.winfo_manager():
+                slot = widget.winfo_reqheight() + pad
+                if widget is self.preview_card:
+                    slot = max(self._preview_min, slot)
+                self._slots[widget] = slot
+                essential -= slot
+        return essential
+
+    def _measure_width(self) -> int:
+        """Narrowest width that keeps every control readable. The drop hint
+        and the badges wrap, so they do not count; the options card does, and
+        it is remembered while hidden so the minimum does not jump around."""
+        px = self._control_theme.px
+        self.update_idletasks()
+        if self.options_card.winfo_manager():
+            self._options_width = self.options_card.winfo_reqwidth()
+        # The input row: entry, two buttons and their paddings.
+        input_row = (
+            self.file_entry.winfo_reqwidth()
+            + self.files_btn.winfo_reqwidth()
+            + self.folder_btn.winfo_reqwidth()
+            + px(12 + 8 + 6 + 12)
+            + px(24)  # card border/padding
+        )
+        widest = max(
+            getattr(self, "_options_width", 0),
+            input_row,
+            *(
+                w.winfo_reqwidth()
+                for w in self.grid_slaves(column=0)
+                if w
+                not in (
+                    self.hero,
+                    self.options_card,
+                    self.preview_card,
+                    self._input_row,
+                )
+            ),
+        )
+        return widest + 2 * self._gutter
+
     def _fit_minsize(self) -> None:
-        """Never let the window shrink below its content (it varies with the
-        language, font and scale), so nothing is clipped at the bottom."""
+        """Never let the window shrink below its essential content (it varies
+        with the language, font and scale). Everything else collapses, see
+        ``_update_compact``."""
         try:
-            self.update_idletasks()  # finish pending layout first
-            needed = self.winfo_reqheight()
             reverse = getattr(self, "_reverse_window_scaling", lambda v: v)
-            self.minsize(700, max(640, int(reverse(needed)) + 1))
+            wanted = int(reverse(self._measure())) + 1
+            size = (
+                int(reverse(self._measure_width())) + 1,
+                min(wanted, self._screen_limit()),
+            )
+            # Only touch the window manager when it changes: on macOS every
+            # wm minsize call re-applies the window constraints and redraws.
+            if size != getattr(self, "_applied_minsize", None):
+                self._applied_minsize = size
+                self.minsize(*size)
+            self._update_compact()
         except TclError:
             pass  # closed meanwhile
+
+    def _on_window_configure(self, event) -> None:
+        # Never lay out from inside the resize event itself: forcing a layout
+        # pass there makes macOS Tk 8.6 redraw endlessly. Do it once, when idle.
+        if event.widget is self and not getattr(self, "_compact_pending", False):
+            self._compact_pending = True
+            self.after_idle(self._run_compact)
+
+    def _run_compact(self) -> None:
+        self._compact_pending = False
+        try:
+            self._update_compact()
+        except TclError:
+            pass  # closed meanwhile
+
+    def _render_mini_logo(self) -> None:
+        """Draw the icon as tall as the input card so the two line up."""
+        self.update_idletasks()
+        # Capped: a long translated hint wraps onto extra lines and would
+        # otherwise make the icon huge.
+        px = self._control_theme.px
+        size = min(px(88), max(px(48), self.input_card.winfo_reqheight()))
+        if size == self._mini_size:
+            return
+        self._mini_size = size
+        logo = self._logo_source.resize((size, size), Image.Resampling.LANCZOS)
+        flat = Image.new("RGB", logo.size, TEAL_DARK)
+        flat.paste(logo, mask=logo.getchannel("A"))
+        header = f"P6 {size} {size} 255 ".encode()
+        self._mini_image.configure(data=header + flat.tobytes(), format="ppm")
+
+    def _set_mini_logo(self, on: bool) -> None:
+        """Replace the banner by just the parrot icon, left of the input card."""
+        px = self._control_theme.px
+        if on:
+            self._render_mini_logo()
+            self.mini_logo.grid(
+                row=0, column=0, padx=(self._gutter, 0), pady=(0, px(10))
+            )
+            self.input_card.grid_configure(padx=(px(10), self._gutter))
+        else:
+            self.mini_logo.grid_remove()
+            self.input_card.grid_configure(padx=self._gutter)
+
+    def _update_compact(self) -> None:
+        """Keep the path field and Transcribe button visible at any window
+        size. As the window gets shorter the options and then the header are
+        replaced by the parrot icon; the transcript takes whatever room is left (so there is never
+        an empty gap) and is hidden when even a small one does not fit."""
+        height = self.winfo_height()
+        if height <= 1:
+            return
+        budget = height - self._measure()
+        margin = self._control_theme.px(12)
+        used = 0
+        keep = True
+        for widget, _pad in self._collapsible()[:-1]:  # options, then header
+            slot = self._slots.get(widget, 0)
+            shown = bool(widget.winfo_manager())
+            # Extra margin before re-showing avoids flicker at the threshold.
+            keep = keep and used + slot <= budget - (0 if shown else margin)
+            if keep:
+                used += slot
+            if keep and not shown:
+                widget.grid()
+            elif not keep and shown:
+                widget.grid_remove()
+            if widget is self.hero and keep == bool(self.mini_logo.winfo_manager()):
+                self._set_mini_logo(not keep)
+        preview = self.preview_card
+        shown = bool(preview.winfo_manager())
+        fits = budget - used >= self._preview_min + (0 if shown else margin)
+        if fits and not shown:
+            preview.grid()
+        elif not fits and shown:
+            preview.grid_remove()
+        self.grid_rowconfigure(
+            3, minsize=self._preview_min if preview.winfo_manager() else 0
+        )
+
+    def _screen_limit(self) -> int:
+        """Tallest usable window (in logical pixels): the screen height minus
+        room for the title bar and taskbar/dock/panel."""
+        try:
+            reverse = getattr(self, "_reverse_window_scaling", lambda v: v)
+            return max(360, int(reverse(self.winfo_screenheight())) - 90)
+        except TclError:
+            return 820
 
     def _wrap_drop_hint(self, _event=None) -> None:
         width = self.input_card.winfo_width() - self._control_theme.px(32)
         if width > 50 and width != getattr(self, "_hint_width", None):
             self._hint_width = width
             self.drop_hint.configure(wraplength=width)
+            # Wrapping changes the content height, and so the minimum height.
+            self.after_idle(self._fit_minsize)
 
     @staticmethod
     def _action_button(parent, label, command, **kwargs) -> ttk.Button:
@@ -456,6 +646,7 @@ class TranscriberApp(ThemedWindow, ctk.CTk, TkinterDnD.DnDWrapper):
         theme = self._control_theme
         px = theme.px
         hero = ttk.Frame(self, style="Hero.TFrame")
+        self.hero = hero
         hero.grid(
             row=0, column=0, sticky="ew", padx=self._gutter, pady=(px(14), px(10))
         )
