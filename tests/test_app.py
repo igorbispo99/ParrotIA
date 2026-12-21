@@ -144,6 +144,11 @@ class TestAppWidgets:
         assert len(app.format_vars) > 0
 
     def test_preview_keyboard_focus_and_running_actions(self, app, monkeypatch):
+        # This test is about traversal, not the compact layout: keep the
+        # transcript shown even on a short test display.
+        monkeypatch.setattr(app, "_update_compact", lambda: None)
+        app.preview_card.grid()
+        app.grid_rowconfigure(3, minsize=app._preview_min)
         # Use real Tk traversal and events. Hosted Windows and macOS runners
         # can map the test window without granting it native keyboard focus.
         focused = app.preview
@@ -300,6 +305,19 @@ class TestAppWidgets:
             app.update_idletasks()
             app.withdraw()
             app.overrideredirect(decorated)
+
+    def test_window_never_demands_more_than_the_screen(self, app, monkeypatch):
+        # Issue #17: on a short screen the window could not shrink, so the
+        # Transcribe button sat below the visible area.
+        monkeypatch.setattr(app, "winfo_screenheight", lambda: 700)
+        app._fit_minsize()
+        _width, height = app.tk.call("wm", "minsize", app._w)
+        assert int(height) <= 700
+
+    def test_version_is_shown_in_the_footer(self, app):
+        from parrotia import __version__
+
+        assert app.version_label.cget("text") == f"v{__version__}"
 
     def test_styled_scrollbar_can_drag_transcript(self, app):
         from tkinter import ttk
