@@ -238,6 +238,12 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.7.3" date="2026-12-21">
+      <description>
+        <p>Model downloads and transcriptions show their speed and the time left, and a model download now fills the progress bar as it goes.</p>
+        <p>The window fits short screens and always keeps the file field and the Transcribe button visible. Videos without an audio track get a clear message.</p>
+      </description>
+    </release>
     <release version="1.7.2" date="2026-12-18">
       <description>
         <p>Experimental NVIDIA GPU transcription in the Microsoft Store edition, new Windows and x86-64 Linux GPU packages, and a slimmer pip CUDA extra.</p>
